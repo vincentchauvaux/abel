@@ -2997,9 +2997,41 @@ button.timer-edit:active {
   gap: 8px;
 }
 
-.journal-day-filter .field {
-  flex: 1;
+.journal-day-filter .journal-day-field {
+  flex: 0 1 9.75rem;
+  max-width: 9.75rem;
   min-width: 0;
+}
+
+.journal-day-filter .journal-day-field input {
+  padding-left: 10px;
+  padding-right: 10px;
+  font-size: 1rem;
+}
+
+.journal-day-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-bottom: 2px;
+}
+
+.journal-day-chips .chip {
+  padding: 10px 11px;
+  white-space: nowrap;
+}
+
+.journal-trash-line {
+  gap: 10px;
+}
+
+.accordion-body .journal-restore-btn {
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 0.9rem;
+  width: auto;
 }
 
 .entry-above-journal .btn {

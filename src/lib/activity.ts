@@ -13,6 +13,19 @@ import {
   deleteTemperature,
   listBaths,
   listBottles,
+  listDeletedBaths,
+  listDeletedBottles,
+  listDeletedDiapers,
+  listDeletedExerciseSessions,
+  listDeletedMeasurements,
+  listDeletedNotes,
+  listDeletedPumps,
+  listDeletedSegmentsForSessions,
+  listDeletedSessions,
+  listDeletedSleep,
+  listDeletedSolidFoods,
+  listDeletedSupplements,
+  listDeletedTemperatures,
   listDiapers,
   listExerciseSessions,
   listMeasurements,
@@ -24,6 +37,18 @@ import {
   listSolidFoods,
   listSupplements,
   listTemperatures,
+  restoreBath,
+  restoreBottle,
+  restoreDiaper,
+  restoreExerciseSession,
+  restoreFeeding,
+  restoreMeasurement,
+  restoreNote,
+  restorePumping,
+  restoreSleep,
+  restoreSolidFood,
+  restoreSupplement,
+  restoreTemperature,
   sealDueExerciseSessions,
 } from '@/db/api';
 import type {
@@ -71,6 +96,7 @@ export type ActivityItem = {
   createdBy?: string | null;
   startAt?: string;
   stockNo?: number | null;
+  deletedAt?: string | null;
 };
 
 export function feedingSessionToActivity(row: FeedingSession, sides: readonly Side[] = []): ActivityItem {
@@ -276,6 +302,71 @@ export async function listActivity(babyId: string, limit?: number): Promise<Acti
   return limit ? sorted.slice(0, limit) : sorted;
 }
 
+/** Entrées soft-deleted pour la corbeille du journal. */
+export async function listDeletedActivity(babyId: string): Promise<ActivityItem[]> {
+  const [
+    sessions,
+    bottles,
+    diapers,
+    baths,
+    pumps,
+    solids,
+    supplements,
+    sleeps,
+    temps,
+    notes,
+    measures,
+    exercises,
+  ] = await Promise.all([
+    listDeletedSessions(babyId),
+    listDeletedBottles(babyId),
+    listDeletedDiapers(babyId),
+    listDeletedBaths(babyId),
+    listDeletedPumps(babyId),
+    listDeletedSolidFoods(babyId),
+    listDeletedSupplements(babyId),
+    listDeletedSleep(babyId),
+    listDeletedTemperatures(babyId),
+    listDeletedNotes(babyId),
+    listDeletedMeasurements(babyId),
+    listDeletedExerciseSessions(babyId),
+  ]);
+
+  const segments = await listDeletedSegmentsForSessions(sessions.map((row) => row.id));
+
+  const withDeleted = (item: ActivityItem, deletedAt: string | null | undefined): ActivityItem => ({
+    ...item,
+    deletedAt: deletedAt ?? null,
+  });
+
+  const items: ActivityItem[] = [
+    ...sessions.map((row) => {
+      const sides = segments
+        .filter((seg) => seg.feedingSessionId === row.id && seg.deletedAt === row.deletedAt)
+        .map((seg) => seg.side);
+      return withDeleted(feedingSessionToActivity(row, sides), row.deletedAt);
+    }),
+    ...bottles.map((row) => withDeleted(bottleFeedToActivity(row), row.deletedAt)),
+    ...diapers.map((row) => withDeleted(diaperEventToActivity(row), row.deletedAt)),
+    ...baths.map((row) => withDeleted(bathEventToActivity(row), row.deletedAt)),
+    ...pumps.map((row) => withDeleted(pumpingSessionToActivity(row), row.deletedAt)),
+    ...solids.map((row) => withDeleted(solidFoodToActivity(row), row.deletedAt)),
+    ...supplements.map((row) => withDeleted(supplementToActivity(row), row.deletedAt)),
+    ...sleeps.map((row) => withDeleted(sleepSessionToActivity(row), row.deletedAt)),
+    ...exercises.map((row) => withDeleted(exerciseSessionToActivity(row), row.deletedAt)),
+    ...temps.map((row) => withDeleted(temperatureToActivity(row), row.deletedAt)),
+    ...notes.map((row) => withDeleted(noteToActivity(row), row.deletedAt)),
+    ...measures.map((row) => withDeleted(measurementToActivity(row), row.deletedAt)),
+  ];
+
+  return items.sort((a, b) => {
+    const aDel = a.deletedAt ?? '';
+    const bDel = b.deletedAt ?? '';
+    if (aDel !== bDel) return bDel.localeCompare(aDel);
+    return b.at.localeCompare(a.at);
+  });
+}
+
 export type ActivityRecord =
   | { kind: 'feeding'; row: FeedingSession }
   | { kind: 'bottle'; row: BottleFeed }
@@ -304,4 +395,20 @@ export async function deleteActivityItem(item: Pick<ActivityItem, 'id' | 'kind'>
   else if (item.kind === 'temperature') await deleteTemperature(item.id);
   else if (item.kind === 'note') await deleteNote(item.id);
   else if (item.kind === 'measurement') await deleteMeasurement(item.id);
+}
+
+/** Restaure une entrée soft-deleted (corbeille journal). */
+export async function restoreActivityItem(item: Pick<ActivityItem, 'id' | 'kind'>) {
+  if (item.kind === 'bottle') await restoreBottle(item.id);
+  else if (item.kind === 'diaper') await restoreDiaper(item.id);
+  else if (item.kind === 'bath') await restoreBath(item.id);
+  else if (item.kind === 'pumping') await restorePumping(item.id);
+  else if (item.kind === 'feeding') await restoreFeeding(item.id);
+  else if (item.kind === 'solid') await restoreSolidFood(item.id);
+  else if (item.kind === 'supplement') await restoreSupplement(item.id);
+  else if (item.kind === 'sleep') await restoreSleep(item.id);
+  else if (item.kind === 'exercise') await restoreExerciseSession(item.id);
+  else if (item.kind === 'temperature') await restoreTemperature(item.id);
+  else if (item.kind === 'note') await restoreNote(item.id);
+  else if (item.kind === 'measurement') await restoreMeasurement(item.id);
 }

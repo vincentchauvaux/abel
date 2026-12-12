@@ -51,6 +51,10 @@ function alive<T extends { deletedAt: string | null }>(rows: T[]): T[] {
   return rows.filter((row) => !row.deletedAt);
 }
 
+function gone<T extends { deletedAt: string | null }>(rows: T[]): T[] {
+  return rows.filter((row) => Boolean(row.deletedAt));
+}
+
 /** File d’attente par clé : empêche deux startSleep/startFeeding en parallèle (double tap). */
 const actionChains = new Map<string, Promise<unknown>>();
 
@@ -235,6 +239,13 @@ export async function deleteDiaper(id: string) {
   notifyDb();
 }
 
+export async function restoreDiaper(id: string) {
+  const row = await db.diaperEvents.get(id);
+  if (!row?.deletedAt) return;
+  await db.diaperEvents.update(id, { deletedAt: null, ...touch() });
+  notifyDb();
+}
+
 export async function addBath(babyId: string, occurredAt = nowIso()) {
   await db.bathEvents.add({
     id: createId(),
@@ -259,6 +270,13 @@ export async function updateBath(id: string, occurredAt: string) {
 
 export async function deleteBath(id: string) {
   await db.bathEvents.update(id, { deletedAt: nowIso(), ...touch() });
+  notifyDb();
+}
+
+export async function restoreBath(id: string) {
+  const row = await db.bathEvents.get(id);
+  if (!row?.deletedAt) return;
+  await db.bathEvents.update(id, { deletedAt: null, ...touch() });
   notifyDb();
 }
 
@@ -375,6 +393,13 @@ export async function deletePumping(id: string) {
   notifyDb();
 }
 
+export async function restorePumping(id: string) {
+  const row = await db.pumpingSessions.get(id);
+  if (!row?.deletedAt) return;
+  await db.pumpingSessions.update(id, { deletedAt: null, ...touch() });
+  notifyDb();
+}
+
 export async function listMilkStock(babyId: string): Promise<PumpingSession[]> {
   return sortStockNewestFirst((await listPumps(babyId)).filter((row) => (row.remainingMl ?? 0) > 0));
 }
@@ -453,6 +478,24 @@ export async function deleteBottle(id: string) {
       }
     }
     await db.bottleFeeds.update(id, { deletedAt: nowIso(), ...touch() });
+  });
+  notifyDb();
+}
+
+export async function restoreBottle(id: string) {
+  const row = await db.bottleFeeds.get(id);
+  if (!row?.deletedAt) return;
+  await db.transaction('rw', db.bottleFeeds, db.pumpingSessions, async () => {
+    if (row.pumpingSessionId) {
+      const pump = await db.pumpingSessions.get(row.pumpingSessionId);
+      if (pump) {
+        await db.pumpingSessions.update(row.pumpingSessionId, {
+          remainingMl: Math.max(0, (pump.remainingMl ?? 0) - row.amountMl),
+          ...touch(),
+        });
+      }
+    }
+    await db.bottleFeeds.update(id, { deletedAt: null, ...touch() });
   });
   notifyDb();
 }
@@ -599,6 +642,13 @@ export async function deleteSolidFood(id: string) {
   notifyDb();
 }
 
+export async function restoreSolidFood(id: string) {
+  const row = await db.solidFoods.get(id);
+  if (!row?.deletedAt) return;
+  await db.solidFoods.update(id, { deletedAt: null, ...touch() });
+  notifyDb();
+}
+
 export async function addSupplement(babyId: string, name: string, givenAt = nowIso()) {
   await db.supplements.add({
     id: createId(),
@@ -628,6 +678,13 @@ export async function updateSupplement(id: string, values: { name?: string; give
 
 export async function deleteSupplement(id: string) {
   await db.supplements.update(id, { deletedAt: nowIso(), ...touch() });
+  notifyDb();
+}
+
+export async function restoreSupplement(id: string) {
+  const row = await db.supplements.get(id);
+  if (!row?.deletedAt) return;
+  await db.supplements.update(id, { deletedAt: null, ...touch() });
   notifyDb();
 }
 
@@ -703,6 +760,13 @@ export async function updateTemperature(id: string, values: { celsius?: number; 
 
 export async function deleteTemperature(id: string) {
   await db.temperatures.update(id, { deletedAt: nowIso(), ...touch() });
+  notifyDb();
+}
+
+export async function restoreTemperature(id: string) {
+  const row = await db.temperatures.get(id);
+  if (!row?.deletedAt) return;
+  await db.temperatures.update(id, { deletedAt: null, ...touch() });
   notifyDb();
 }
 
@@ -785,6 +849,13 @@ export async function updateNote(
 
 export async function deleteNote(id: string) {
   await db.notes.update(id, { deletedAt: nowIso(), ...touch() });
+  notifyDb();
+}
+
+export async function restoreNote(id: string) {
+  const row = await db.notes.get(id);
+  if (!row?.deletedAt) return;
+  await db.notes.update(id, { deletedAt: null, ...touch() });
   notifyDb();
 }
 
@@ -917,6 +988,13 @@ export async function deleteExerciseSession(id: string) {
   notifyDb();
 }
 
+export async function restoreExerciseSession(id: string) {
+  const row = await db.exerciseSessions.get(id);
+  if (!row?.deletedAt) return;
+  await db.exerciseSessions.update(id, { deletedAt: null, ...touch() });
+  notifyDb();
+}
+
 export async function updateFeedingSession(
   id: string,
   values: { startedAt?: string; endedAt?: string | null },
@@ -958,6 +1036,20 @@ export async function deleteFeeding(id: string) {
   notifyDb();
 }
 
+export async function restoreFeeding(id: string) {
+  const session = await db.feedingSessions.get(id);
+  if (!session?.deletedAt) return;
+  const deletedAt = session.deletedAt;
+  const segments = await db.feedingSegments.where('feedingSessionId').equals(id).toArray();
+  await Promise.all(
+    segments
+      .filter((row) => row.deletedAt === deletedAt)
+      .map((row) => db.feedingSegments.update(row.id, { deletedAt: null, ...touch() })),
+  );
+  await db.feedingSessions.update(id, { deletedAt: null, ...touch() });
+  notifyDb();
+}
+
 export async function updateSleep(
   id: string,
   values: { startedAt?: string; endedAt?: string | null },
@@ -971,6 +1063,13 @@ export async function deleteSleep(id: string) {
   notifyDb();
 }
 
+export async function restoreSleep(id: string) {
+  const row = await db.sleepSessions.get(id);
+  if (!row?.deletedAt) return;
+  await db.sleepSessions.update(id, { deletedAt: null, ...touch() });
+  notifyDb();
+}
+
 export async function updateMeasurement(id: string, values: { value?: number; measuredAt?: string }) {
   await db.measurements.update(id, { ...values, ...touch() });
   notifyDb();
@@ -979,6 +1078,70 @@ export async function updateMeasurement(id: string, values: { value?: number; me
 export async function deleteMeasurement(id: string) {
   await db.measurements.update(id, { deletedAt: nowIso(), ...touch() });
   notifyDb();
+}
+
+export async function restoreMeasurement(id: string) {
+  const row = await db.measurements.get(id);
+  if (!row?.deletedAt) return;
+  await db.measurements.update(id, { deletedAt: null, ...touch() });
+  notifyDb();
+}
+
+/** Entrées soft-deleted (corbeille journal). */
+export async function listDeletedSessions(babyId: string): Promise<FeedingSession[]> {
+  return gone(await db.feedingSessions.where('babyId').equals(babyId).toArray());
+}
+
+export async function listDeletedSegmentsForSessions(sessionIds: string[]): Promise<FeedingSegment[]> {
+  if (sessionIds.length === 0) return [];
+  const idSet = new Set(sessionIds);
+  return (await db.feedingSegments.toArray()).filter(
+    (row) => idSet.has(row.feedingSessionId) && Boolean(row.deletedAt),
+  );
+}
+
+export async function listDeletedBottles(babyId: string): Promise<BottleFeed[]> {
+  return gone(await db.bottleFeeds.where('babyId').equals(babyId).toArray());
+}
+
+export async function listDeletedDiapers(babyId: string): Promise<DiaperEvent[]> {
+  return gone(await db.diaperEvents.where('babyId').equals(babyId).toArray());
+}
+
+export async function listDeletedBaths(babyId: string): Promise<BathEvent[]> {
+  return gone(await db.bathEvents.where('babyId').equals(babyId).toArray());
+}
+
+export async function listDeletedPumps(babyId: string): Promise<PumpingSession[]> {
+  return gone(await db.pumpingSessions.where('babyId').equals(babyId).toArray());
+}
+
+export async function listDeletedSolidFoods(babyId: string): Promise<SolidFood[]> {
+  return gone(await db.solidFoods.where('babyId').equals(babyId).toArray());
+}
+
+export async function listDeletedSupplements(babyId: string): Promise<Supplement[]> {
+  return gone(await db.supplements.where('babyId').equals(babyId).toArray());
+}
+
+export async function listDeletedSleep(babyId: string): Promise<SleepSession[]> {
+  return gone(await db.sleepSessions.where('babyId').equals(babyId).toArray());
+}
+
+export async function listDeletedTemperatures(babyId: string): Promise<Temperature[]> {
+  return gone(await db.temperatures.where('babyId').equals(babyId).toArray());
+}
+
+export async function listDeletedNotes(babyId: string): Promise<Note[]> {
+  return gone(await db.notes.where('babyId').equals(babyId).toArray()).map(normalizeNote);
+}
+
+export async function listDeletedMeasurements(babyId: string): Promise<Measurement[]> {
+  return gone(await db.measurements.where('babyId').equals(babyId).toArray());
+}
+
+export async function listDeletedExerciseSessions(babyId: string): Promise<ExerciseSession[]> {
+  return gone(await db.exerciseSessions.where('babyId').equals(babyId).toArray());
 }
 
 export async function addMeasurementAt(babyId: string, type: MeasurementType, value: number, measuredAt: string) {

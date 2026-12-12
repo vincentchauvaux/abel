@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { User } from 'lucide-react';
 
 import { useDb } from '@/db/DbProvider';
@@ -32,21 +33,47 @@ export function JournalLine({
   item,
   onClick,
   showDate = false,
+  onRestore,
 }: {
   item: ActivityItem;
   onClick?: () => void;
   showDate?: boolean;
+  onRestore?: () => void | Promise<void>;
 }) {
+  const [busy, setBusy] = useState(false);
   const detailClass = item.tempCelsius != null ? temperatureLevelClass(item.tempCelsius) : 'muted';
+  const body = (
+    <span className="log-line-body">
+      <span>
+        <strong>{showDate ? formatDateTime(item.at) : formatTime(item.at)}</strong>
+        <span className="muted"> · {item.title}</span>
+      </span>
+      <span className={detailClass}>{item.detail}</span>
+    </span>
+  );
+
+  if (onRestore) {
+    return (
+      <div className="line log-line-static journal-trash-line">
+        {body}
+        <button
+          type="button"
+          className="btn journal-restore-btn"
+          disabled={busy}
+          onClick={() => {
+            if (busy) return;
+            setBusy(true);
+            void Promise.resolve(onRestore()).finally(() => setBusy(false));
+          }}>
+          {busy ? '…' : 'Restaurer'}
+        </button>
+      </div>
+    );
+  }
+
   const inner = (
     <>
-      <span className="log-line-body">
-        <span>
-          <strong>{showDate ? formatDateTime(item.at) : formatTime(item.at)}</strong>
-          <span className="muted"> · {item.title}</span>
-        </span>
-        <span className={detailClass}>{item.detail}</span>
-      </span>
+      {body}
       <JournalActor createdBy={item.createdBy} />
     </>
   );

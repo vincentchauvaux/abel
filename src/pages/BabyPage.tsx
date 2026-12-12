@@ -22,7 +22,7 @@ import {
 import { useDb } from '@/db/DbProvider';
 import type { BottleFeed, DiaperEvent, FeedingSession, ReminderRule, SleepSession } from '@/db/types';
 import { useNow } from '@/hooks/use-now';
-import { listActivity, type ActivityItem, type ActivityKind } from '@/lib/activity';
+import { listActivity, listDeletedActivity, restoreActivityItem, type ActivityItem, type ActivityKind } from '@/lib/activity';
 import { formatAge, formatLongDate, localDateKey, parseDecimal, startOfLocalDay } from '@/lib/dates';
 import {
   DIAPER_MEAL_PRESETS,
@@ -84,11 +84,13 @@ export function BabyPage() {
   const [sleeps, setSleeps] = useState<SleepSession[]>([]);
   const [daily, setDaily] = useState('');
   const [activity, setActivity] = useState<ActivityItem[]>([]);
+  const [trashActivity, setTrashActivity] = useState<ActivityItem[]>([]);
   const [editing, setEditing] = useState<ActivityItem | null>(null);
   const [editIdentity, setEditIdentity] = useState(true);
   const [editGoals, setEditGoals] = useState(true);
   const [goalsReady, setGoalsReady] = useState(false);
   const [showEntry, setShowEntry] = useState(false);
+  const [showTrash, setShowTrash] = useState(false);
   const [openSection, setOpenSection] = useState<string | null>(() => {
     if (requestedSection) return requestedSection;
     const saved = readBabyOpenSection();
@@ -151,13 +153,15 @@ export function BabyPage() {
       listDiapers(baby.id),
       listSleep(baby.id),
       listActivity(baby.id),
-    ]).then(([r, ended, b, d, s, log]) => {
+      listDeletedActivity(baby.id),
+    ]).then(([r, ended, b, d, s, log, trash]) => {
       setGoals(r);
       setLastFeed(ended);
       setBottles(b);
       setDiapers(d);
       setSleeps(s);
       setActivity(log);
+      setTrashActivity(trash);
       const configured =
         Boolean(r) &&
         ((r?.delayMinutes ?? 0) > 0 || r?.bottleMl != null || (r?.diaperMinutes ?? 0) > 0);
@@ -209,18 +213,22 @@ export function BabyPage() {
 
   const mealAt = useMemo(() => lastMealAt(lastFeed, lastBottle), [lastFeed, lastBottle]);
 
+  const journalSource = showTrash ? trashActivity : activity;
   const filteredActivity = useMemo(
     () =>
-      activity.filter((row) => {
+      journalSource.filter((row) => {
         if (journalDay && localDateKey(row.at) !== journalDay) return false;
         if (!journalKinds.includes(row.kind)) return false;
         return true;
       }),
-    [activity, journalDay, journalKinds],
+    [journalSource, journalDay, journalKinds],
   );
   const activityOnSelectedDay = useMemo(
-    () => (journalDay ? activity.filter((row) => localDateKey(row.at) === journalDay) : activity),
-    [activity, journalDay],
+    () =>
+      journalDay
+        ? journalSource.filter((row) => localDateKey(row.at) === journalDay)
+        : journalSource,
+    [journalSource, journalDay],
   );
 
   const mealAlert = useMemo(
@@ -520,11 +528,18 @@ export function BabyPage() {
       <AccordionSection id="journal" title="Journal" open={openSection === 'journal'} onToggle={toggleSection}>
         <div className="journal-filters">
           <div className="journal-day-filter">
-            <label className="field">
+            <label className="field journal-day-field">
               <span>Jour</span>
               <NativePickerInput type="date" value={journalDay} onChange={(e) => setJournalDay(e.target.value)} />
             </label>
-            <Chip label="Tout" selected={!journalDay} onClick={() => setJournalDay('')} />
+            <div className="journal-day-chips">
+              <Chip label="Tout" selected={!journalDay} onClick={() => setJournalDay('')} />
+              <Chip
+                label="Corbeille"
+                selected={showTrash}
+                onClick={() => setShowTrash((prev) => !prev)}
+              />
+            </div>
           </div>
           <MultiSelectField
             label="Types"
@@ -533,22 +548,37 @@ export function BabyPage() {
             options={JOURNAL_KIND_OPTIONS}
           />
         </div>
-        <p className="muted">Appuie sur une ligne pour modifier ou supprimer.</p>
+        <p className="muted">
+          {showTrash
+            ? 'Entrées effacées : Restaurer pour les remettre dans le journal.'
+            : 'Appuie sur une ligne pour modifier ou supprimer.'}
+        </p>
         {filteredActivity.length === 0 ? (
           <p className="muted">
             {activityOnSelectedDay.length > 0
               ? 'Aucune entrée pour ce filtre.'
-              : journalDay
-                ? 'Aucune entrée ce jour-là.'
-                : 'Aucune entrée.'}
+              : showTrash
+                ? journalDay
+                  ? 'Aucune entrée effacée ce jour-là.'
+                  : 'Corbeille vide.'
+                : journalDay
+                  ? 'Aucune entrée ce jour-là.'
+                  : 'Aucune entrée.'}
           </p>
         ) : (
           filteredActivity.map((row) => (
             <JournalLine
-              key={`${row.kind}-${row.id}`}
+              key={`${showTrash ? 'trash' : 'live'}-${row.kind}-${row.id}`}
               item={row}
               showDate={!journalDay}
-              onClick={() => setEditing(row)}
+              onClick={showTrash ? undefined : () => setEditing(row)}
+              onRestore={
+                showTrash
+                  ? async () => {
+                      await restoreActivityItem(row);
+                    }
+                  : undefined
+              }
             />
           ))
         )}
