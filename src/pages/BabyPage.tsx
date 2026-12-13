@@ -9,6 +9,7 @@ import { JournalLine } from '@/components/JournalLine';
 import { ActivityEditor } from '@/components/ActivityEditor';
 import { BabyPhoto } from '@/components/BabyPhoto';
 import { SmartEntryForm } from '@/components/SmartEntryForm';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { Button, Card, Chip, Field, MultiSelectField, NativePickerInput } from '@/components/ui';
 import {
   getReminder,
@@ -408,18 +409,15 @@ export function BabyPage() {
               OK quantité
             </Button>
             <p className="goal-label">Couche</p>
-            <div className="row">
-              <Chip
-                label="Après le repas"
-                selected={diaperWhen === 'after'}
-                onClick={() => void saveGoals({ diaperWhen: 'after' })}
-              />
-              <Chip
-                label="Avant le repas"
-                selected={diaperWhen === 'before'}
-                onClick={() => void saveGoals({ diaperWhen: 'before' })}
-              />
-            </div>
+            <SegmentedControl
+              ariaLabel="Moment du rappel couche"
+              value={diaperWhen}
+              onChange={(value) => void saveGoals({ diaperWhen: value })}
+              options={[
+                { key: 'after', label: 'Après le repas' },
+                { key: 'before', label: 'Avant le repas' },
+              ]}
+            />
             <p className="muted">
               Rappel X minutes avant ou après le dernier repas (tétée ou biberon, si Mimom reste ouvert).
             </p>
@@ -527,20 +525,30 @@ export function BabyPage() {
       </div>
       <AccordionSection id="journal" title="Journal" open={openSection === 'journal'} onToggle={toggleSection}>
         <div className="journal-filters">
-          <div className="journal-day-filter">
-            <label className="field journal-day-field">
+          <div className="journal-day-block">
+            <div className="journal-day-head">
               <span>Jour</span>
+              <button
+                type="button"
+                className={`journal-all-days${!journalDay ? ' on' : ''}`}
+                aria-pressed={!journalDay}
+                onClick={() => setJournalDay('')}>
+                Tous les jours
+              </button>
+            </div>
+            <label className="field journal-day-field">
               <NativePickerInput type="date" value={journalDay} onChange={(e) => setJournalDay(e.target.value)} />
             </label>
-            <div className="journal-day-chips">
-              <Chip label="Tout" selected={!journalDay} onClick={() => setJournalDay('')} />
-              <Chip
-                label="Corbeille"
-                selected={showTrash}
-                onClick={() => setShowTrash((prev) => !prev)}
-              />
-            </div>
           </div>
+          <SegmentedControl
+            ariaLabel="Vue du journal"
+            value={showTrash ? 'trash' : 'journal'}
+            onChange={(value) => setShowTrash(value === 'trash')}
+            options={[
+              { key: 'journal', label: 'Journal' },
+              { key: 'trash', label: 'Corbeille' },
+            ]}
+          />
           <MultiSelectField
             label="Types"
             values={journalKinds}
@@ -548,10 +556,10 @@ export function BabyPage() {
             options={JOURNAL_KIND_OPTIONS}
           />
         </div>
-        <p className="muted">
+        <p className="muted journal-hint">
           {showTrash
-            ? 'Entrées effacées : Restaurer pour les remettre dans le journal.'
-            : 'Appuie sur une ligne pour modifier ou supprimer.'}
+            ? 'Restaurer remet l’entrée dans le journal.'
+            : 'Appuie sur une ligne pour la modifier.'}
         </p>
         {filteredActivity.length === 0 ? (
           <p className="muted">

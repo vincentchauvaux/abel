@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { ConfirmDeleteButton } from '@/components/ConfirmDeleteButton';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { Button, Chip, Field, NativePickerInput } from '@/components/ui';
 import {
   listSessionSides,
@@ -651,22 +652,19 @@ export function ActivityEditor({ item, onClose }: Props) {
             />
             {item.kind === 'note' ? (
               <>
-                <div className="row">
-                  <Chip
-                    label="Note"
-                    selected={noteMode === 'note'}
-                    onClick={() => {
-                      setNoteMode('note');
-                      setNoteDone(false);
-                    }}
-                  />
-                  <Chip label="À faire" selected={noteMode === 'todo'} onClick={() => setNoteMode('todo')} />
-                  <Chip
-                    label="Rappel"
-                    selected={noteMode === 'remind'}
-                    onClick={() => setNoteMode('remind')}
-                  />
-                </div>
+                <SegmentedControl
+                  ariaLabel="Type de note"
+                  value={noteMode}
+                  onChange={(value) => {
+                    setNoteMode(value);
+                    if (value === 'note') setNoteDone(false);
+                  }}
+                  options={[
+                    { key: 'note', label: 'Note' },
+                    { key: 'todo', label: 'À faire' },
+                    { key: 'remind', label: 'Rappel' },
+                  ]}
+                />
                 {noteMode === 'remind' ? (
                   <label className="field">
                     <span>Rappeler à</span>

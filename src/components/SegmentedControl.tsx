@@ -69,10 +69,11 @@ export function SegmentedControl<T extends string>({
   const endPointer = (event: PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag || event.pointerId !== drag.pointerId) return;
-    const wasDragging = drag.dragging;
     dragRef.current = null;
     setDragIndex(null);
-    if (wasDragging) commit(event.clientX);
+    // Le pointer capture retarget le click : le tap est validé ici, pas sur le bouton.
+    ignoreClick.current = true;
+    commit(event.clientX);
   };
 
   const onClick = (key: T) => {

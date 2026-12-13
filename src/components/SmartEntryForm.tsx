@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { Button, Chip, Field, NativePickerInput } from '@/components/ui';
 import { MilkStockLine } from '@/components/MilkStockLine';
 import {
@@ -38,7 +39,6 @@ import { diaperLabel, measurementLabel, milkLabel, sideLabel } from '@/lib/label
 import { stockIdLabel } from '@/lib/milk-stock';
 import { ensureNoteNotifyPermission } from '@/lib/note-reminders';
 import { notifyDiaperFromGoals, notifyMealFromGoals } from '@/lib/reminders';
-import { SegmentedControl } from '@/components/SegmentedControl';
 import { readToolsSection, writeToolsSection, TOOL_SECTION_OPTIONS, type ToolsSection } from '@/lib/tools-section';
 import { useOnceLock } from '@/hooks/use-once-lock';
 import { returnHome } from '@/lib/return-home';
@@ -633,11 +633,16 @@ export function SmartEntryForm({ defaultType = 'feeding', onSaved }: Props) {
 
       {type === 'note' ? (
         <>
-          <div className="row">
-            <Chip label="Note" selected={noteMode === 'note'} onClick={() => setNoteMode('note')} />
-            <Chip label="À faire" selected={noteMode === 'todo'} onClick={() => setNoteMode('todo')} />
-            <Chip label="Rappel" selected={noteMode === 'remind'} onClick={() => setNoteMode('remind')} />
-          </div>
+          <SegmentedControl
+            ariaLabel="Type de note"
+            value={noteMode}
+            onChange={setNoteMode}
+            options={[
+              { key: 'note', label: 'Note' },
+              { key: 'todo', label: 'À faire' },
+              { key: 'remind', label: 'Rappel' },
+            ]}
+          />
           {noteMode === 'remind' ? (
             <>
               <label className="field">

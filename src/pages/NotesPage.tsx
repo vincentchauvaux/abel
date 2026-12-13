@@ -4,7 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { ActivityEditor } from '@/components/ActivityEditor';
 import { JournalLine } from '@/components/JournalLine';
 import { ModuleHeader } from '@/components/Layout';
-import { Button, Card, Chip, Field, NativePickerInput } from '@/components/ui';
+import { SegmentedControl } from '@/components/SegmentedControl';
+import { Button, Card, Field, NativePickerInput } from '@/components/ui';
 import { addNote, listNotes } from '@/db/api';
 import { useDb } from '@/db/DbProvider';
 import type { Note } from '@/db/types';
@@ -44,18 +45,19 @@ export function NotesPage() {
           inputMode="text"
           multiline
         />
-        <div className="row">
-          <Chip label="Note" selected={mode === 'note'} onClick={() => setMode('note')} />
-          <Chip label="À faire" selected={mode === 'todo'} onClick={() => setMode('todo')} />
-          <Chip
-            label="Rappel"
-            selected={mode === 'remind'}
-            onClick={() => {
-              setMode('remind');
-              if (!remindWhen) setRemindWhen(addMinutesToLocal(toDatetimeLocalValue(), 60));
-            }}
-          />
-        </div>
+        <SegmentedControl
+          ariaLabel="Type de note"
+          value={mode}
+          onChange={(value) => {
+            setMode(value);
+            if (value === 'remind' && !remindWhen) setRemindWhen(addMinutesToLocal(toDatetimeLocalValue(), 60));
+          }}
+          options={[
+            { key: 'note', label: 'Note' },
+            { key: 'todo', label: 'À faire' },
+            { key: 'remind', label: 'Rappel' },
+          ]}
+        />
         {mode === 'todo' ? (
           <p className="muted">Reste visible sur le dashboard jusqu’à ce que tu coches « fait ».</p>
         ) : null}
