@@ -1,8 +1,12 @@
 import { createServer } from 'node:http';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import dns from 'node:dns';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+
+// Google refuse parfois les certificats OAuth en IPv6 depuis le VPS (403).
+dns.setDefaultResultOrder('ipv4first');
 
 import { OAuth2Client } from 'google-auth-library';
 import pg from 'pg';

@@ -188,9 +188,14 @@ export function ProfilePage() {
     setGoogleError('');
     renderGoogleButton(buttonHost.current, async (next, credential) => {
       if (!hasLegalConsent()) return;
-      await completeGoogleSignIn(next, credential);
+      const synced = await completeGoogleSignIn(next, credential);
       setUser(next);
-      setHasToken(true);
+      setHasToken(synced);
+      if (!synced) {
+        setGoogleError('Connexion Google OK, mais la session sync a échoué. Réessaie.');
+        return;
+      }
+      setGoogleError('');
       const id = babyIdRef.current;
       if (id) await linkBabyUser(id, next.sub);
       await runSync();

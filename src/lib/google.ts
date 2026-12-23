@@ -161,9 +161,9 @@ export async function exchangeGoogleSession(credential: string): Promise<boolean
   }
 }
 
-export async function completeGoogleSignIn(user: GoogleUser, credential: string): Promise<void> {
+export async function completeGoogleSignIn(user: GoogleUser, credential: string): Promise<boolean> {
   writeGoogleSession(user, credential);
-  await exchangeGoogleSession(credential);
+  return exchangeGoogleSession(credential);
 }
 
 /** Si le stockage contient encore un JWT Google, le convertit en session Abel. */

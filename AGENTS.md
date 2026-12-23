@@ -117,7 +117,7 @@ API Node (`server/`) sur `127.0.0.1:3030`, Nginx `/abel/api/`, PostgreSQL local.
 - Horoscope du jour : `GET /horoscope?sign=taurus` (proxy ohmanda / viewbits, traduction FR, repli local par jour)
 - Session : `POST /session` (échange jeton Google → session Abel 90 j) ; `DELETE /session` (déconnexion)
 - Suppression compte : `DELETE /account` (auth, soft-delete toutes les données liées)
-- Auth : Google Identity Services pour se connecter ; le VPS échange le jeton Google (1 h) contre une **session Abel** (`POST /session`, 90 jours glissants). `DELETE /session` à la déconnexion.
+- Auth : Google Identity Services pour se connecter ; le VPS échange le jeton Google (1 h) contre une **session Abel** (`POST /session`, 90 jours glissants). `DELETE /session` à la déconnexion. L’API résout Google en **IPv4 d’abord** (`dns.setDefaultResultOrder('ipv4first')`) : en IPv6, Google renvoie parfois 403 sur les certificats OAuth, et `POST /session` échoue alors en 401.
 - **Source de vérité** : PostgreSQL sur le VPS quand Google est connecté. IndexedDB = cache hors ligne.
 - `GET /sync` : télécharge le snapshot complet ; `POST /sync` : envoie les modifications en attente puis renvoie le snapshot.
 - **Co-parent** : `GET /sharing`, `POST /invites` (`role: member`), `POST /invites/:id/accept|decline`, `DELETE /invites/:id` — invitation par e-mail Google, acceptation dans Profil, accès sync identique (1 propriétaire + 1 co-parent max).
