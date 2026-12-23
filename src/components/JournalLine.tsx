@@ -3,7 +3,7 @@ import { User } from 'lucide-react';
 
 import { useDb } from '@/db/DbProvider';
 import type { ActivityItem } from '@/lib/activity';
-import { formatDateTime, formatTime } from '@/lib/dates';
+import { formatDateTime, formatMeasureDate, formatTime } from '@/lib/dates';
 import { readGoogleUser } from '@/lib/google';
 import { temperatureLevelClass } from '@/lib/temperature';
 
@@ -42,10 +42,16 @@ export function JournalLine({
 }) {
   const [busy, setBusy] = useState(false);
   const detailClass = item.tempCelsius != null ? temperatureLevelClass(item.tempCelsius) : 'muted';
+  const when =
+    item.kind === 'measurement'
+      ? formatMeasureDate(item.at)
+      : showDate
+        ? formatDateTime(item.at)
+        : formatTime(item.at);
   const body = (
     <span className="log-line-body">
       <span>
-        <strong>{showDate ? formatDateTime(item.at) : formatTime(item.at)}</strong>
+        <strong>{when}</strong>
         <span className="muted"> · {item.title}</span>
       </span>
       <span className={detailClass}>{item.detail}</span>

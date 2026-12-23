@@ -2035,6 +2035,51 @@ button.timer-edit:active {
   margin: 0;
 }
 
+.growth-measure-line {
+  width: 100%;
+  background: none;
+  border: 0;
+  padding: 12px 0;
+  cursor: pointer;
+  text-align: left;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  color: inherit;
+  font: inherit;
+}
+
+.growth-measure-line:last-child {
+  border-bottom: 0;
+}
+
+.growth-measure-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.growth-measure-main strong {
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.growth-measure-line.is-latest .growth-measure-main strong {
+  color: var(--primary);
+}
+
+.growth-measure-date {
+  font-size: 0.82rem;
+  line-height: 1.2;
+}
+
 .growth-head-spacer {
   flex: 1;
 }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { ActivityEditor } from '@/components/ActivityEditor';
-import { JournalLine } from '@/components/JournalLine';
+import { JournalActor } from '@/components/JournalLine';
 import { ModuleHeader } from '@/components/Layout';
 import { GrowthChart } from '@/components/GrowthChart';
 import { Button, Card, Field } from '@/components/ui';
@@ -10,11 +10,15 @@ import { addMeasurement, listMeasurements } from '@/db/api';
 import { useDb } from '@/db/DbProvider';
 import type { Measurement, MeasurementType } from '@/db/types';
 import { measurementToActivity, type ActivityItem } from '@/lib/activity';
-import { parseDecimal } from '@/lib/dates';
+import { formatMeasureDate, parseDecimal } from '@/lib/dates';
 import { measurementLabel, measurementUnit } from '@/lib/labels';
 import { returnHome } from '@/lib/return-home';
 
 const TYPES: MeasurementType[] = ['WEIGHT', 'HEIGHT', 'HEAD_CIRCUMFERENCE'];
+
+function formatMeasureValue(row: Measurement): string {
+  return `${String(row.value).replace('.', ',')} ${row.unit}`;
+}
 
 export function GrowthPage() {
   const { baby, tick } = useDb();
@@ -73,12 +77,18 @@ export function GrowthPage() {
             {list.length === 0 ? (
               <p className="muted">Pas encore de mesure.</p>
             ) : (
-              list.map((row) => (
-                <JournalLine
+              list.map((row, index) => (
+                <button
                   key={row.id}
-                  item={measurementToActivity(row)}
-                  onClick={() => setEditing(measurementToActivity(row))}
-                />
+                  type="button"
+                  className={`growth-measure-line${index === 0 ? ' is-latest' : ''}`}
+                  onClick={() => setEditing(measurementToActivity(row))}>
+                  <span className="growth-measure-main">
+                    <strong>{formatMeasureValue(row)}</strong>
+                    <span className="muted growth-measure-date">{formatMeasureDate(row.measuredAt)}</span>
+                  </span>
+                  <JournalActor createdBy={row.createdBy} />
+                </button>
               ))
             )}
           </Card>

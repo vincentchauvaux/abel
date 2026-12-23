@@ -62,6 +62,26 @@ export function formatDateTime(iso: string): string {
   return `${formatDate(iso)} · ${formatTime(iso)}`;
 }
 
+/** Date de mesure (poids / taille / PC) : Aujourd’hui, Hier, ou « dim. 18 oct. ». */
+export function formatMeasureDate(iso: string, now = new Date()): string {
+  const key = localDateKey(iso);
+  const today = localDateKey(now.toISOString());
+  if (key === today) return 'Aujourd’hui';
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (key === localDateKey(yesterday.toISOString())) return 'Hier';
+  const d = new Date(iso);
+  const weekday = d.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '');
+  const rest = d
+    .toLocaleDateString('fr-FR', {
+      day: 'numeric',
+      month: 'short',
+      ...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+    })
+    .replace('.', '');
+  return `${weekday} ${rest}`;
+}
+
 export function formatDuration(ms: number): string {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(totalSec / 3600);

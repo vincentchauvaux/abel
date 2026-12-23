@@ -63,6 +63,7 @@ import {
   eachLocalDay,
   formatCompactMinutes,
   formatDateTime,
+  formatMeasureDate,
   formatMinuteCount,
   formatMinutes,
   formatTime,
@@ -427,7 +428,7 @@ export function DashboardPage() {
     if (!row) return { value: '—', sub: '' };
     return {
       value: `${row.value}`.replace('.', ','),
-      sub: formatTime(row.measuredAt),
+      sub: formatMeasureDate(row.measuredAt),
     };
   };
 
