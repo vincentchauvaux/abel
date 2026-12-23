@@ -47,7 +47,8 @@ store/android/signing-key-info.txt
 Sans ce fichier, Chrome affiche l’URL en haut de l’app.
 
 Fichier servi : `https://mimom.be/.well-known/assetlinks.json`  
-Empreinte actuelle = **clé de téléchargement PWABuilder** (l’APK sideloadé).
+Source dans le repo : `public/.well-known/assetlinks.json` (Vite le copie dans `dist/`, le déploiement le pousse vers `/var/www/mimom/`).  
+Empreinte historique = **clé de téléchargement PWABuilder** ; le fichier en ligne doit contenir les **4** empreintes attendues par Play.
 
 Après le premier upload Play :
 

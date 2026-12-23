@@ -81,8 +81,7 @@ bash store/android/set-fingerprint.sh "AB:CD:…:EF"
 3. Déployer le front (`deploy/bootstrap-vps.sh`)
 4. Vérifier [le générateur Google](https://developers.google.com/digital-asset-links/tools/generator) : domaine `mimom.be`, package `be.mimom.twa`
 
-L’empreinte PWABuilder (APK sideload) est déjà dans `public/.well-known/assetlinks.json` :
-`80:BB:BB:E2:9E:B2:0B:96:36:3E:BB:28:1F:1C:15:F2:1E:57:FD:F5:7D:4D:2A:33:59:E5:A9:4B:0D:2E:73:7E`
+`public/.well-known/assetlinks.json` doit lister les **4** empreintes SHA-256 (clé PWABuilder + certificats Play). Ne pas modifier seulement `/var/www/mimom/.well-known/` : le prochain déploiement écrase le fichier.
 
 ## 6. Production (après les 14 jours)
 
