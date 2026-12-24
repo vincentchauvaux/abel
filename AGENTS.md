@@ -125,8 +125,8 @@ API Node (`server/`) sur `127.0.0.1:3030`, Nginx `/abel/api/`, PostgreSQL local.
 - **Gardien** : même API avec `role: guardian` (jusqu’à 5) ; `DELETE /members/:userId` pour révoquer. Le gardien note les entrées, ne peut pas modifier identité / objectifs / liste d’exercices (`babies`, `reminderRules` ignorés au `POST /sync` ; `exerciseItems` : seulement `startedAt` ; `exerciseSessions` : saisie complète comme les autres entrées).
 - Au démarrage (session Google + réseau) : pull VPS avant de créer un bébé vide local. Profil : boutons **Synchroniser maintenant** / **Récupérer depuis le VPS** seulement si la sync a échoué, est hors ligne ou limitée.
 - Un bébé par compte Google ; un profil vide local ne remplace pas les données serveur.
-- Offline-first : saisie locale immédiate, envoi dès réseau + session Google. Un **pull** VPS n’écrase ni ne supprime une ligne `pending` (chrono / couche notés hors ligne).
-- **Co-parent temps réel (onglet ouvert)** : push auto ~2 s après chaque changement (~0,6 s pour start/stop chrono) ; au retour d’onglet et toutes les 20 s : **push d’abord** s’il y a du pending, sinon pull, pour que l’autre parent voie tétée/sommeil/tire-lait en cours.
+- Offline-first : saisie locale immédiate, envoi dès réseau + session Google. Un **pull** VPS n’écrase pas une ligne `pending` plus récente que le serveur ; si le serveur a une version plus récente, elle remplace la copie locale. Un sommeil encore ouvert depuis plus de 24 h et absent du serveur est retiré (chrono oublié), sans inventer une heure de réveil.
+- **Co-parent temps réel (onglet ouvert)** : push auto ~2 s après chaque changement (~0,6 s pour start/stop chrono) ; au retour d’onglet et toutes les 20 s : pull puis envoi du pending, pour que l’autre parent voie tétée/sommeil/tire-lait en cours. Sur mobile, **tirer vers le bas** quand on est déjà tout en haut actualise de la même façon.
 
 Déploiement : `GOOGLE_CLIENT_ID=... deploy/bootstrap-vps.sh` sur le VPS (clone `/opt/abel`, Postgres, PM2, Nginx). Snippet : `deploy/nginx-abel.conf.example` (déclarer `limit_req_zone` dans `http {}`).
 

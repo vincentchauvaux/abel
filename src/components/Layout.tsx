@@ -3,6 +3,7 @@ import { Baby, CircleUser, Heart, Home, LayoutGrid } from 'lucide-react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 
 import { ConsentBanner } from '@/components/ConsentBanner';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { useDb } from '@/db/DbProvider';
 import { ExerciseAlarm } from '@/components/ExerciseAlarm';
 import { NoteReminders } from '@/components/NoteReminders';
@@ -51,6 +52,7 @@ export function Layout() {
 
   return (
     <div className={`app${savedFlash ? ' is-saved' : ''}`}>
+      <PullToRefresh />
       {savedFlash ? (
         <span className="sr-only" role="status">
           Enregistré

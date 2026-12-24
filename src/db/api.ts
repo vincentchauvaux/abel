@@ -1199,6 +1199,9 @@ export async function collectPending(options?: { skipPlaceholderBaby?: boolean }
         rows = rows.filter((row) => row.babyId !== skipBabyId);
       }
     }
+    if (name === 'sleepSessions') {
+      rows = rows.filter((row) => !isStaleOpenSleep(row));
+    }
     changes[name] = rows;
   }
   return changes;
@@ -1236,7 +1239,34 @@ function isPendingRow(row: unknown): boolean {
   );
 }
 
-/** Remplace le cache local par le snapshot VPS, sans toucher aux lignes pending. */
+function updatedAtMs(row: unknown): number {
+  if (!row || typeof row !== 'object' || !('updatedAt' in row)) return 0;
+  const value = (row as { updatedAt?: unknown }).updatedAt;
+  const ms = new Date(typeof value === 'string' || typeof value === 'number' ? value : '').getTime();
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+/** Sommeil encore ouvert après 24 h : chrono oublié, pas une sieste en cours. */
+const STALE_OPEN_SLEEP_MS = 24 * 60 * 60 * 1000;
+
+function isStaleOpenSleep(row: unknown): boolean {
+  if (!row || typeof row !== 'object') return false;
+  const sleep = row as { deletedAt?: string | null; endedAt?: string | null; startedAt?: string };
+  if (sleep.deletedAt || sleep.endedAt || !sleep.startedAt) return false;
+  const start = new Date(sleep.startedAt).getTime();
+  return Number.isFinite(start) && Date.now() - start >= STALE_OPEN_SLEEP_MS;
+}
+
+async function discardOrphanStaleOpenSleeps(remoteIds: Set<string>) {
+  const rows = await db.sleepSessions.toArray();
+  for (const row of rows) {
+    if (!isStaleOpenSleep(row)) continue;
+    if (remoteIds.has(row.id)) continue;
+    await db.sleepSessions.update(row.id, { deletedAt: nowIso(), ...touch() });
+  }
+}
+
+/** Remplace le cache local par le snapshot VPS. Une ligne pending reste si elle est plus récente que le serveur. */
 export async function mirrorRemoteSnapshot(records: SyncPayload, canonicalBabyId: string | null) {
   const remoteIds = Object.fromEntries(
     SYNC_TABLES.map((name) => [
@@ -1251,7 +1281,14 @@ export async function mirrorRemoteSnapshot(records: SyncPayload, canonicalBabyId
         const id = String(row.id ?? '');
         if (!id) continue;
         const local = await db.table(name).get(id);
-        if (name !== 'babies' && isPendingRow(local)) continue;
+        if (
+          name !== 'babies' &&
+          isPendingRow(local) &&
+          updatedAtMs(row) <= updatedAtMs(local) &&
+          !(name === 'sleepSessions' && isStaleOpenSleep(local))
+        ) {
+          continue;
+        }
         await db.table(name).put({ ...row, syncStatus: 'synced' });
       }
     }
@@ -1281,6 +1318,8 @@ export async function mirrorRemoteSnapshot(records: SyncPayload, canonicalBabyId
       const session = await db.feedingSessions.get(row.feedingSessionId);
       if (session?.babyId === canonicalBabyId) await db.feedingSegments.delete(id);
     }
+
+    await discardOrphanStaleOpenSleeps(remoteIds.sleepSessions);
   });
   // Toujours silencieux : un notify « normal » relancerait scheduleSync → boucle POST /sync.
   notifyDb('normal', { silent: true });

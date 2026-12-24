@@ -45,7 +45,7 @@ export function scheduleSync(delayMs = 2500) {
   }, wait);
 }
 
-/** Push d’abord s’il y a du pending, sinon pull. Pour le retour d’onglet / le tick co-parent. */
+/** Pull puis envoi du pending. Pour le retour d’onglet / le tick co-parent. */
 export function scheduleRefresh(delayMs = 0) {
   if (!readGoogleToken() || !navigator.onLine) return;
   if (pullTimer) window.clearTimeout(pullTimer);
@@ -64,6 +64,20 @@ async function refreshFromServer() {
     return;
   }
   await pullFromServer();
+}
+
+/** Mise à jour manuelle (tirer pour actualiser) : récupère le VPS puis envoie le pending. */
+export async function refreshNow(): Promise<SyncState> {
+  if (!navigator.onLine) {
+    setState('offline');
+    return lastState;
+  }
+  if (!readGoogleToken()) {
+    setState('auth');
+    return lastState;
+  }
+  await refreshFromServer();
+  return lastState;
 }
 
 type SyncResponse = {
@@ -114,6 +128,24 @@ function handleRateLimit() {
   setState('rate_limit');
 }
 
+async function pullAndMirror(token: string): Promise<boolean> {
+  const payload = await fetchRemoteSnapshot(token, 'GET');
+  if (payload === 'auth') {
+    setState('auth');
+    return false;
+  }
+  if (payload === 'rate_limit') {
+    handleRateLimit();
+    return false;
+  }
+  if (payload === 'error') return false;
+  if (!payload.babyId) return false;
+
+  await mirrorRemoteSnapshot(payload.records, payload.babyId);
+  setState('ok');
+  return true;
+}
+
 /** Télécharge le snapshot VPS et remplace le cache local. */
 export async function pullFromServer(): Promise<boolean> {
   if (pullInFlight || inFlight) return false;
@@ -122,21 +154,7 @@ export async function pullFromServer(): Promise<boolean> {
 
   pullInFlight = true;
   try {
-    const payload = await fetchRemoteSnapshot(token, 'GET');
-    if (payload === 'auth') {
-      setState('auth');
-      return false;
-    }
-    if (payload === 'rate_limit') {
-      handleRateLimit();
-      return false;
-    }
-    if (payload === 'error') return false;
-    if (!payload.babyId) return false;
-
-    await mirrorRemoteSnapshot(payload.records, payload.babyId);
-    setState('ok');
-    return true;
+    return await pullAndMirror(token);
   } finally {
     pullInFlight = false;
   }
@@ -168,11 +186,10 @@ export async function runSync(): Promise<SyncState> {
     const local = await getBaby();
     const skipPlaceholder = local ? await isPlaceholderBaby(local) : false;
 
-    if (skipPlaceholder) {
-      const pulled = await pullFromServer();
-      if (pulled) return lastState;
-      if (lastState === 'rate_limit') return lastState;
-    }
+    // D’abord le serveur : une copie locale trop vieille ne doit pas réécrire une sieste déjà terminée.
+    const pulled = await pullAndMirror(token);
+    if (skipPlaceholder && pulled) return lastState;
+    if (lastState === 'rate_limit' || lastState === 'auth') return lastState;
 
     const changes = await collectPending({ skipPlaceholderBaby: skipPlaceholder });
     hadPending = Object.values(changes).some((rows) => (rows?.length ?? 0) > 0);
