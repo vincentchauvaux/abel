@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { BottleAmountField } from '@/components/BottleAmountField';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { Button, Chip, Field, NativePickerInput } from '@/components/ui';
 import { MilkStockLine } from '@/components/MilkStockLine';
@@ -598,8 +599,7 @@ export function SmartEntryForm({ defaultType = 'feeding', onSaved }: Props) {
               )}
             </>
           ) : null}
-          <Field
-            label="Quantité (ml)"
+          <BottleAmountField
             value={amount}
             onChange={setAmount}
             placeholder={goalMl ? String(goalMl) : '120'}

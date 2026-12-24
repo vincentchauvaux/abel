@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { X } from 'lucide-react';
 
 import { AccordionSection } from '@/components/Accordion';
+import { AlbumStoragePicker } from '@/components/AlbumStoragePicker';
 import { ConfirmDeleteButton } from '@/components/ConfirmDeleteButton';
 import { LegalFooter } from '@/components/LegalFooter';
 import { Button, Field } from '@/components/ui';
@@ -21,6 +22,8 @@ import {
   signOutGoogle,
 } from '@/lib/google';
 import { deleteRemoteAccount, downloadJson, exportLocalData, wipeLocalData } from '@/lib/privacy';
+import { readAlbumStorageChoice, writeAlbumStorageChoice, type AlbumStorageChoice } from '@/lib/album';
+import { driveErrorMessage, requestDriveToken } from '@/lib/google-drive';
 import { LEGAL_ROUTES } from '@/lib/site';
 import { shouldShowIosInstallHint } from '@/lib/pwa';
 import {
@@ -109,12 +112,16 @@ function SharingPerson({
 
 export function ProfilePage() {
   const { baby, refreshSharing } = useDb();
+  const location = useLocation();
+  const requestedSection = (location.state as { open?: string } | null)?.open ?? null;
   const [user, setUser] = useState<GoogleUser | null>(readGoogleUser);
   const [hasToken, setHasToken] = useState(() => Boolean(readGoogleToken()));
   const [googleError, setGoogleError] = useState('');
   const [syncState, setSyncState] = useState<SyncState>('idle');
   const [busy, setBusy] = useState('');
-  const [openSection, setOpenSection] = useState<string | null>('google');
+  const [openSection, setOpenSection] = useState<string | null>(requestedSection || 'google');
+  const [albumChoice, setAlbumChoice] = useState<AlbumStorageChoice | null>(null);
+  const [albumChoiceError, setAlbumChoiceError] = useState('');
   const [sharing, setSharing] = useState<SharingState | null>(null);
   const [sharingError, setSharingError] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
@@ -153,7 +160,33 @@ export function ProfilePage() {
     setOpenSection((prev) => (prev === id ? null : id));
   };
 
+  const albumBabyId = sharing?.babyId || baby?.id || '';
+
+  const chooseAlbumStorage = async (choice: AlbumStorageChoice) => {
+    if (!albumBabyId) return;
+    writeAlbumStorageChoice(albumBabyId, choice);
+    setAlbumChoice(choice);
+    setAlbumChoiceError('');
+    if (choice !== 'drive') return;
+    setBusy('drive');
+    try {
+      await requestDriveToken('consent');
+    } catch (err) {
+      setAlbumChoiceError(driveErrorMessage(err));
+    } finally {
+      setBusy('');
+    }
+  };
+
   useEffect(() => subscribeSync(setSyncState), []);
+
+  useEffect(() => {
+    if (requestedSection) setOpenSection(requestedSection);
+  }, [requestedSection]);
+
+  useEffect(() => {
+    setAlbumChoice(albumBabyId ? readAlbumStorageChoice(albumBabyId) : null);
+  }, [albumBabyId]);
 
   useEffect(() => {
     if (user && hasToken && !needsReconnect) {
@@ -732,20 +765,43 @@ export function ProfilePage() {
         {!user || needsReconnect ? (
           <p className="muted">Connecte-toi avec Google pour gérer l’album photos.</p>
         ) : sharing?.role === 'guardian' ? (
-          <p className="muted">
-            {selfAlbumAccess
-              ? 'Un parent t’a ouvert l’album. Tu peux voir et ajouter des photos dans Bébé.'
-              : 'Tu n’as pas accès à l’album. Un parent peut te l’ouvrir depuis son Profil.'}
-          </p>
+          <>
+            <p className="muted">
+              {selfAlbumAccess
+                ? 'Un parent t’a ouvert l’album. Tu peux voir et ajouter des photos dans Bébé.'
+                : 'Tu n’as pas accès à l’album. Un parent peut te l’ouvrir depuis son Profil.'}
+            </p>
+            {selfAlbumAccess && albumBabyId ? (
+              <>
+                <AlbumStoragePicker
+                  value={albumChoice}
+                  disabled={busy !== ''}
+                  onChoose={(choice) => void chooseAlbumStorage(choice)}
+                />
+                {albumChoiceError ? <p className="muted album-error">{albumChoiceError}</p> : null}
+              </>
+            ) : null}
+          </>
         ) : !sharing?.babyId ? (
           <p className="muted">Synchronise d’abord un bébé, puis ouvre l’album au co-parent ou aux gardiens.</p>
         ) : (
           <>
             <p className="muted">
-              Un album par bébé. On propose à chaque personne de garder ses photos sur son Google Drive ; elle peut
-              aussi les laisser chiffrées sur Mimom. Le propriétaire y a toujours accès. Co-parent et gardiens, seulement
-              si un parent coche ci-dessous. Les dossiers Drive leur sont alors partagés en lecture seule. Le partage est
-              donné ou retiré quand la personne qui a ajouté les photos rouvre l’album.
+              Chaque personne choisit où ranger <strong>ses</strong> prochaines photos. Google Drive : elle en reste
+              propriétaire, Mimom ne les garde pas. Mimom : photos chiffrées sur le serveur. Les photos déjà ajoutées
+              restent où elles sont.
+            </p>
+            <AlbumStoragePicker
+              value={albumChoice}
+              disabled={busy !== ''}
+              onChoose={(choice) => void chooseAlbumStorage(choice)}
+            />
+            {albumChoiceError ? <p className="muted album-error">{albumChoiceError}</p> : null}
+            <p className="muted">
+              Le propriétaire voit toujours l’album. Coche le co-parent ou un gardien pour lui ouvrir l’accès. Les
+              dossiers Drive sont alors partagés en lecture seule. Le partage est donné ou retiré quand la personne qui
+              a ajouté les photos rouvre l’album. Dans Mimom, chacun voit ses propres photos Drive ; celles des autres
+              sont dans Google Drive, « Partagés avec moi ».
             </p>
             {sharingError && openSection === 'album-access' ? <p className="muted">{sharingError}</p> : null}
             <div className="sharing-block">

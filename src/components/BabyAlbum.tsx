@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
+import { AlbumStoragePicker } from '@/components/AlbumStoragePicker';
 import { ConfirmDeleteButton } from '@/components/ConfirmDeleteButton';
 import { Button } from '@/components/ui';
 import {
@@ -540,23 +541,23 @@ export function BabyAlbum({ open, babyId, babyName }: Props) {
       {!storageChoice && album.canUpload ? (
         <>
           <p className="muted">
-            Proposition : garder les photos que tu ajoutes dans <strong>ton</strong> Google Drive. Tu en restes
-            propriétaire. Mimom les prépare sans les garder. Seule la personne qui a ajouté une photo peut la
-            supprimer. Les personnes qui ont accès à l’album les verront dans leur Google Drive (« Partagés avec
-            moi »), pas dans Mimom.
+            Choisis où ranger les photos que <strong>tu</strong> ajoutes. Seule la personne qui a ajouté une photo
+            peut la supprimer. Les personnes qui ont accès à l’album voient tes photos Drive dans Google Drive,
+            « Partagés avec moi ».
           </p>
-          <Button disabled={Boolean(busy)} onClick={() => void chooseStorage('drive')}>
-            {busy === 'drive' ? 'Ouverture de Drive…' : 'Les garder sur mon Google Drive'}
-          </Button>
-          <Button tone="muted" disabled={Boolean(busy)} onClick={() => void chooseStorage('mimom')}>
-            Les garder sur Mimom pour l’instant
-          </Button>
+          <AlbumStoragePicker
+            value={storageChoice}
+            disabled={Boolean(busy)}
+            onChoose={(choice) => void chooseStorage(choice)}
+          />
+          {busy === 'drive' ? <p className="muted">Ouverture de Google Drive…</p> : null}
         </>
       ) : (
         <p className="muted">
           {storageChoice === 'drive'
-            ? 'Les photos que tu ajoutes restent dans ton Google Drive. Tu en restes propriétaire. Seule la personne qui a ajouté une photo peut la supprimer. Les photos Drive des autres sont dans Google Drive, « Partagés avec moi ».'
-            : 'Les photos que tu ajoutes restent chiffrées sur Mimom. Seule la personne qui a ajouté une photo peut la supprimer.'}
+            ? 'Tes prochaines photos iront dans ton Google Drive. Tu en restes propriétaire.'
+            : 'Tes prochaines photos resteront chiffrées sur Mimom.'}{' '}
+          Pour changer : <Link to="/profile" state={{ open: 'album-access' }}>Profil → Accès à l’album</Link>.
         </p>
       )}
       {storageChoice && needsDrive ? (
@@ -568,21 +569,6 @@ export function BabyAlbum({ open, babyId, babyName }: Props) {
         <Button disabled={Boolean(busy) || loading} onClick={() => fileInput.current?.click()}>
           {busy === 'upload' ? 'Envoi…' : 'Ajouter des photos'}
         </Button>
-      ) : null}
-      {driveAlbum?.webViewLink ? (
-        <a className="btn btn-muted album-link-btn" href={driveAlbum.webViewLink} target="_blank" rel="noreferrer">
-          Ouvrir mon dossier Drive
-        </a>
-      ) : null}
-      {storageChoice === 'mimom' ? (
-        <button type="button" className="linkish" onClick={() => void chooseStorage('drive')}>
-          Passer les prochaines photos sur mon Google Drive
-        </button>
-      ) : null}
-      {storageChoice === 'drive' ? (
-        <button type="button" className="linkish" onClick={() => void chooseStorage('mimom')}>
-          Garder les prochaines photos sur Mimom
-        </button>
       ) : null}
       <label className="album-zoom">
         <span>Aperçus</span>
@@ -630,6 +616,11 @@ export function BabyAlbum({ open, babyId, babyName }: Props) {
               </div>
             )
           : null}
+      {driveAlbum?.webViewLink ? (
+        <a className="btn btn-muted album-link-btn" href={driveAlbum.webViewLink} target="_blank" rel="noreferrer">
+          Ouvrir mon dossier Drive
+        </a>
+      ) : null}
       {lightboxPhoto
         ? createPortal(
             <div

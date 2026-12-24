@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { ActivityEditor } from '@/components/ActivityEditor';
+import { BottleAmountField } from '@/components/BottleAmountField';
 import { JournalLine } from '@/components/JournalLine';
 import { ModuleHeader } from '@/components/Layout';
 import { MilkStockLine } from '@/components/MilkStockLine';
 import { SwipeDeleteRow } from '@/components/SwipeDeleteRow';
-import { Button, Card, Chip, Field } from '@/components/ui';
+import { Button, Card, Chip } from '@/components/ui';
 import { addBottle, deleteBottle, deletePumping, getReminder, listBottles, listMilkStock } from '@/db/api';
 import { useDb } from '@/db/DbProvider';
 import type { BottleFeed, MilkType, PumpingSession } from '@/db/types';
@@ -106,8 +107,7 @@ export function BottlePage() {
             )}
           </>
         ) : null}
-        <Field
-          label="Quantité (ml)"
+        <BottleAmountField
           value={amount}
           onChange={setAmount}
           placeholder={goalMl ? String(goalMl) : selected ? String(selected.remainingMl) : '120'}

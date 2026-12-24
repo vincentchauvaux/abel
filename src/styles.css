@@ -463,6 +463,48 @@ input.native-picker::-webkit-calendar-picker-indicator {
   color: var(--primary);
 }
 
+.bottle-amount {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bottle-amount-favs {
+  margin: 0;
+}
+
+.bottle-amount-input {
+  position: relative;
+}
+
+.bottle-amount-input input {
+  width: 100%;
+  padding-right: 42px;
+}
+
+.bottle-amount-heart {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  opacity: 0.55;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.bottle-amount-heart.on {
+  color: var(--primary);
+  opacity: 0.9;
+}
+
 .tabbar {
   position: fixed;
   bottom: 0;
@@ -3357,6 +3399,52 @@ button.timer-edit:active {
   padding: 18px 10px;
   font-size: 0.75rem;
   color: var(--text-muted);
+}
+
+.album-error {
+  color: var(--danger);
+}
+
+.album-storage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.album-storage-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.album-storage-choice strong {
+  font-size: 0.95rem;
+}
+
+.album-storage-choice span {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.album-storage-choice.on {
+  border-color: var(--primary);
+  background: rgba(196, 92, 74, 0.08);
+}
+
+.album-storage-choice:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 
 .album-access-row {
