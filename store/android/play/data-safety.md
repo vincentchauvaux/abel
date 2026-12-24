@@ -48,7 +48,7 @@ Ne pas cocher « Infos sur la forme physique » sauf si Play n’a que ce libell
 
 | Type | Collecté | Obligatoire | Usage |
 |---|---|---|---|
-| Photos | Oui (photo de profil bébé ; album chiffré sur le VPS) | Non | Fonctionnalités |
+| Photos | Oui (photo de profil bébé ; album proposé sur le Google Drive de la personne, sinon chiffré sur le VPS) | Non | Fonctionnalités |
 
 Pas de vidéos.
 

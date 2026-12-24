@@ -1,6 +1,9 @@
 const ALBUM_PREFIX = 'abel.drive-album.';
+const STORAGE_CHOICE_PREFIX = 'abel.album-storage.';
 const THUMB_KEY = 'abel.album-thumb-size';
 const GROUP_BY_DATE_KEY = 'abel.album-group-by-date';
+
+export type AlbumStorageChoice = 'drive' | 'mimom';
 
 export const ALBUM_THUMB_MIN = 72;
 export const ALBUM_THUMB_MAX = 220;
@@ -15,6 +18,17 @@ export type LinkedAlbum = {
 
 export function albumStorageKey(babyId: string) {
   return `${ALBUM_PREFIX}${babyId}`;
+}
+
+export function readAlbumStorageChoice(babyId: string): AlbumStorageChoice | null {
+  const raw = localStorage.getItem(`${STORAGE_CHOICE_PREFIX}${babyId}`);
+  if (raw === 'drive' || raw === 'mimom') return raw;
+  if (readLinkedAlbum(babyId)) return 'drive';
+  return null;
+}
+
+export function writeAlbumStorageChoice(babyId: string, choice: AlbumStorageChoice) {
+  localStorage.setItem(`${STORAGE_CHOICE_PREFIX}${babyId}`, choice);
 }
 
 export function readLinkedAlbum(babyId: string): LinkedAlbum | null {
@@ -61,7 +75,12 @@ export function writeAlbumGroupByDate(value: boolean) {
 export function clearAlbumLocalData() {
   for (let i = localStorage.length - 1; i >= 0; i -= 1) {
     const key = localStorage.key(i);
-    if (key?.startsWith(ALBUM_PREFIX) || key === THUMB_KEY || key === GROUP_BY_DATE_KEY) {
+    if (
+      key?.startsWith(ALBUM_PREFIX) ||
+      key?.startsWith(STORAGE_CHOICE_PREFIX) ||
+      key === THUMB_KEY ||
+      key === GROUP_BY_DATE_KEY
+    ) {
       localStorage.removeItem(key);
     }
   }

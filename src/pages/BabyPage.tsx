@@ -335,7 +335,7 @@ export function BabyPage() {
         )}
       </AccordionSection>
       <AccordionSection id="album" title="Album" open={openSection === 'album'} onToggle={toggleSection}>
-        {baby ? <BabyAlbum open={openSection === 'album'} /> : null}
+        {baby ? <BabyAlbum open={openSection === 'album'} babyId={baby.id} babyName={baby.name} /> : null}
       </AccordionSection>
       <AccordionSection
         id="goals"

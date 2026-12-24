@@ -18,6 +18,7 @@ import {
   handleAlbumDelete,
   handleAlbumDownload,
   handleAlbumGet,
+  handleAlbumPrepare,
   handleAlbumUpload,
   sendJpeg,
   wipeAlbumFiles,
@@ -352,6 +353,7 @@ function cors(req, res) {
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Expose-Headers', 'X-Photo-Taken-At');
   }
 }
 
@@ -1486,6 +1488,25 @@ const server = createServer(async (req, res) => {
       }
       const body = await readBody(req);
       const result = await handleAlbumAccess(pool, user, body, resolveBabyAccess);
+      send(res, result.status, result.body);
+      return;
+    }
+    if (req.method === 'POST' && pathname === '/album/prepare') {
+      if (overRateLimit(req, 'album_upload')) {
+        send(res, 429, { error: 'rate_limit' });
+        return;
+      }
+      const user = await verifyUser(req);
+      if (!user) {
+        send(res, 401, { error: 'auth' });
+        return;
+      }
+      const result = await handleAlbumPrepare(pool, user, req, resolveBabyAccess);
+      if (result.jpeg) {
+        res.setHeader('X-Photo-Taken-At', result.takenAt || '');
+        sendJpeg(res, result.jpeg);
+        return;
+      }
       send(res, result.status, result.body);
       return;
     }

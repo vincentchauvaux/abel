@@ -48,7 +48,7 @@
     <main>
       <p class="muted"><a href="https://mimom.be/">← Mimom</a></p>
       <h1>Confidentialité</h1>
-      <p class="muted">Dernière mise à jour : 14 septembre 2026</p>
+      <p class="muted">Dernière mise à jour : 23 décembre 2026</p>
 
       <h2>Responsable du traitement</h2>
       <p>
@@ -77,8 +77,12 @@
           puis APIs publiques ; texte mis en cache 24 h).
         </li>
         <li>
-          <strong>Album photos (optionnel)</strong> : un album par bébé, stocké chiffré (AES-256-GCM) sur le VPS OVH,
-          hors du dossier web. Les fichiers sont ré-encodés (métadonnées GPS retirées).
+          <strong>Album photos (optionnel)</strong> : un album par bébé. Mimom propose de garder les photos dans le
+          Google Drive de la personne qui les ajoute ; elle en reste propriétaire. Si elle refuse, les photos restent
+          chiffrées (AES-256-GCM) sur le VPS OVH, hors du dossier web. Les fichiers sont ré-encodés (métadonnées GPS
+          retirées). Seule la personne qui a ajouté une photo peut la supprimer. Un dossier Google Drive est partagé en
+          lecture seule avec les adresses Google des personnes qui ont accès à l’album. Ce partage est donné ou retiré
+          quand la personne qui a ajouté les photos rouvre l’album ; elle peut aussi le retirer depuis Google Drive.
         </li>
       </ul>
       <p>
@@ -91,13 +95,13 @@
       <ul>
         <li><strong>Fonctionnement local</strong> — exécution du service demandé.</li>
         <li><strong>Synchronisation Google</strong> — consentement explicite lors de la connexion.</li>
-        <li><strong>Album photos</strong> — consentement en ajoutant des photos.</li>
+        <li><strong>Album photos</strong> — consentement en ajoutant des photos, et en autorisant Google Drive si vous acceptez la proposition.</li>
         <li><strong>Horoscope</strong> — divertissement, sur la base de la date de naissance saisie.</li>
       </ul>
 
       <h2>Destinataires</h2>
       <ul>
-        <li>Google LLC — authentification (Google Identity Services).</li>
+        <li>Google LLC — authentification (Google Identity Services) et, si vous l’acceptez, stockage des photos d’album sur votre Google Drive.</li>
         <li>OVH SAS — hébergement de l’application, de l’API et de PostgreSQL (France).</li>
         <li>GitHub Pages — miroir de secours de l’application.</li>
       </ul>
@@ -124,8 +128,9 @@
 
       <h2>Sécurité</h2>
       <p>
-        API en HTTPS, authentifiée pour la sync. Album chiffré hors du répertoire web. Les données locales dépendent
-        de la sécurité de votre appareil.
+        API en HTTPS, authentifiée pour la sync. Les photos laissées sur Mimom sont chiffrées hors du répertoire web
+        (AES-256-GCM, clé serveur). Les photos gardées sur Google Drive restent sur le compte Google de la personne
+        qui les a ajoutées. Les données locales dépendent de la sécurité de votre appareil.
       </p>
 
       <h2>Transferts hors UE</h2>

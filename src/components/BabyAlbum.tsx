@@ -9,25 +9,64 @@ import {
   ALBUM_THUMB_MAX,
   ALBUM_THUMB_MIN,
   readAlbumGroupByDate,
+  readAlbumStorageChoice,
   readAlbumThumbSize,
+  readLinkedAlbum,
   writeAlbumGroupByDate,
+  writeAlbumStorageChoice,
   writeAlbumThumbSize,
+  writeLinkedAlbum,
+  type AlbumStorageChoice,
+  type LinkedAlbum,
 } from '@/lib/album';
 import {
   ALBUM_ERROR_LABEL,
   deleteAlbumPhoto,
   fetchAlbum,
   fetchAlbumImage,
+  prepareAlbumPhoto,
   uploadAlbumPhoto,
-  type AlbumPhotoMeta,
   type AlbumState,
 } from '@/lib/album-api';
 import { formatLongDate, localDateKey } from '@/lib/dates';
 import { readGoogleToken, readGoogleUser } from '@/lib/google';
+import {
+  createAlbumFolder,
+  deleteDrivePhoto,
+  driveErrorMessage,
+  fetchAlbumPhotoBlob,
+  findAppAlbumFolders,
+  folderToLinkedAlbum,
+  getOwnAlbumFolder,
+  hasDriveToken,
+  listAlbumPhotos,
+  requestDriveToken,
+  syncAlbumShares,
+  uploadAlbumPhoto as uploadDrivePhoto,
+  type AlbumPhoto as DrivePhoto,
+} from '@/lib/google-drive';
+import { fetchSharing } from '@/lib/sharing';
 
 type Props = {
   open: boolean;
+  babyId: string;
+  babyName: string;
 };
+
+type GalleryPhoto = {
+  id: string;
+  source: 'drive' | 'vps';
+  takenAt: string;
+  canDelete: boolean;
+};
+
+const THUMB_BATCH = 6;
+
+function driveNeedsClick(err: unknown): boolean {
+  return (
+    err instanceof Error && ['needs_consent', 'popup_closed', 'popup_failed_to_open'].includes(err.message)
+  );
+}
 
 function errorLabel(result: unknown): string {
   if (result === 'auth') return ALBUM_ERROR_LABEL.auth;
@@ -39,8 +78,8 @@ function errorLabel(result: unknown): string {
   return 'Impossible de charger l’album.';
 }
 
-function groupPhotosByDate(photos: AlbumPhotoMeta[]): [string, AlbumPhotoMeta[]][] {
-  const map = new Map<string, AlbumPhotoMeta[]>();
+function groupPhotosByDate(photos: GalleryPhoto[]): [string, GalleryPhoto[]][] {
+  const map = new Map<string, GalleryPhoto[]>();
   for (const photo of photos) {
     const key = localDateKey(photo.takenAt);
     const list = map.get(key) ?? [];
@@ -50,25 +89,45 @@ function groupPhotosByDate(photos: AlbumPhotoMeta[]): [string, AlbumPhotoMeta[]]
   return [...map.entries()];
 }
 
-export function BabyAlbum({ open }: Props) {
+export function BabyAlbum({ open, babyId, babyName }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
   const urls = useRef(new Map<string, string>());
   const fullUrls = useRef(new Map<string, string>());
   const dragRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const [signedIn, setSignedIn] = useState(() => Boolean(readGoogleToken() && readGoogleUser()));
   const [album, setAlbum] = useState<AlbumState | null>(null);
+  const [driveAlbum, setDriveAlbum] = useState<LinkedAlbum | null>(() => readLinkedAlbum(babyId));
+  const [drivePhotos, setDrivePhotos] = useState<DrivePhoto[]>([]);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [fulls, setFulls] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [needsDrive, setNeedsDrive] = useState(false);
+  const [storageChoice, setStorageChoice] = useState<AlbumStorageChoice | null>(() =>
+    readAlbumStorageChoice(babyId),
+  );
   const [groupByDate, setGroupByDate] = useState(readAlbumGroupByDate);
   const [thumbSize, setThumbSize] = useState(readAlbumThumbSize);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [drag, setDrag] = useState({ x: 0, y: 0 });
 
-  const photos = album?.photos ?? [];
+  const photos = useMemo<GalleryPhoto[]>(() => {
+    const fromDrive = drivePhotos.map((photo) => ({
+      id: `drive:${photo.id}`,
+      source: 'drive' as const,
+      takenAt: photo.takenAt,
+      canDelete: true,
+    }));
+    const fromVps = (album?.photos ?? []).map((photo) => ({
+      id: `vps:${photo.id}`,
+      source: 'vps' as const,
+      takenAt: photo.takenAt,
+      canDelete: photo.canDelete,
+    }));
+    return [...fromDrive, ...fromVps].sort((a, b) => b.takenAt.localeCompare(a.takenAt));
+  }, [album, drivePhotos]);
   const lightboxPhoto = lightboxIndex != null ? (photos[lightboxIndex] ?? null) : null;
   const lightboxUrl = lightboxPhoto ? fulls[lightboxPhoto.id] : '';
 
@@ -78,43 +137,137 @@ export function BabyAlbum({ open }: Props) {
     return () => window.removeEventListener('abel-auth', syncAuth);
   }, []);
 
-  const load = async () => {
+  useEffect(() => {
+    setDriveAlbum(readLinkedAlbum(babyId));
+    setDrivePhotos([]);
+    setStorageChoice(readAlbumStorageChoice(babyId));
+  }, [babyId]);
+
+  const shareMine = async (folderId: string) => {
+    const sharing = await fetchSharing();
+    if (sharing === 'auth' || sharing === 'error' || sharing === 'rate_limit' || 'error' in sharing) return;
+    const others = sharing.members.filter((member) => !member.isYou && member.email);
+    const failed = await syncAlbumShares(
+      folderId,
+      others
+        .filter((member) => member.role === 'owner' || member.albumAccess)
+        .map((member) => member.email as string),
+      others.map((member) => member.email as string),
+    );
+    if (failed.length) setError(`Partage Drive à vérifier pour : ${failed.join(', ')}.`);
+  };
+
+  /** Dossier déjà créé par ce compte pour ce bébé, sinon `null`. */
+  const findMyFolder = async () => {
+    const linked = readLinkedAlbum(babyId);
+    const folder =
+      (linked ? await getOwnAlbumFolder(linked.folderId) : null) ?? (await findAppAlbumFolders(babyId))[0];
+    const next = folder ? folderToLinkedAlbum(folder) : null;
+    writeLinkedAlbum(babyId, next);
+    setDriveAlbum(next);
+    return next;
+  };
+
+  const createMyFolder = async () => {
+    const next = folderToLinkedAlbum(await createAlbumFolder({ babyId, babyName, driveId: null }));
+    writeLinkedAlbum(babyId, next);
+    setDriveAlbum(next);
+    await shareMine(next.folderId);
+    return next;
+  };
+
+  const loadDrive = async () => {
+    // Sans jeton, Google exige un clic : pas de fenêtre ouverte depuis un effet.
+    if (!hasDriveToken()) {
+      setNeedsDrive(true);
+      return;
+    }
+    try {
+      const folder = await findMyFolder();
+      setDrivePhotos(folder ? await listAlbumPhotos(folder.folderId) : []);
+      setNeedsDrive(false);
+      if (folder) await shareMine(folder.folderId);
+    } catch (err) {
+      if (driveNeedsClick(err)) setNeedsDrive(true);
+      else setError(driveErrorMessage(err));
+    }
+  };
+
+  const load = async (keepError = false) => {
     setLoading(true);
-    setError('');
+    if (!keepError) setError('');
     const result = await fetchAlbum();
     if (result === 'auth' || result === 'error' || result === 'rate_limit' || 'error' in result) {
       setAlbum(null);
       setError(errorLabel(result));
-    } else {
-      setAlbum(result);
+      setLoading(false);
+      return;
+    }
+    setAlbum(result);
+    // Un dossier Drive existant reste affiché (et son partage à jour) même si les prochaines photos vont sur Mimom.
+    if (result.canView && (readAlbumStorageChoice(babyId) === 'drive' || readLinkedAlbum(babyId))) {
+      await loadDrive();
     }
     setLoading(false);
+  };
+
+  const authorizeDrive = async () => {
+    setError('');
+    try {
+      await requestDriveToken('consent');
+      await loadDrive();
+    } catch (err) {
+      setNeedsDrive(true);
+      setError(driveErrorMessage(err));
+    }
+  };
+
+  const chooseStorage = async (choice: AlbumStorageChoice) => {
+    writeAlbumStorageChoice(babyId, choice);
+    setStorageChoice(choice);
+    setError('');
+    setNotice('');
+    if (choice === 'drive') {
+      setBusy('drive');
+      try {
+        await authorizeDrive();
+      } finally {
+        setBusy('');
+      }
+    }
   };
 
   useEffect(() => {
     if (!open || !signedIn) return;
     void load();
-  }, [open, signedIn]);
+  }, [open, signedIn, babyId]);
 
   useEffect(() => {
     if (!open || !album?.canView) return;
     let cancelled = false;
-    const missing = album.photos.filter((photo) => !urls.current.has(photo.id));
-    void Promise.all(
-      missing.map(async (photo) => {
-        const blob = await fetchAlbumImage(photo.id, 'thumb');
-        if (!blob || cancelled) return;
-        const url = URL.createObjectURL(blob);
-        urls.current.set(photo.id, url);
-      }),
-    ).then(() => {
-      if (cancelled) return;
-      setThumbs(Object.fromEntries(urls.current));
-    });
+    const missing = photos.filter(
+      (photo) => !urls.current.has(photo.id) && (photo.source === 'vps' || hasDriveToken()),
+    );
+    void (async () => {
+      for (let start = 0; start < missing.length && !cancelled; start += THUMB_BATCH) {
+        await Promise.all(
+          missing.slice(start, start + THUMB_BATCH).map(async (photo) => {
+            const blob =
+              photo.source === 'drive'
+                ? await fetchAlbumPhotoBlob(photo.id.slice(6)).catch(() => null)
+                : await fetchAlbumImage(photo.id.slice(4), 'thumb');
+            if (!blob || cancelled) return;
+            urls.current.set(photo.id, URL.createObjectURL(blob));
+          }),
+        );
+        if (!cancelled) setThumbs(Object.fromEntries(urls.current));
+      }
+      if (!cancelled) setThumbs(Object.fromEntries(urls.current));
+    })();
     return () => {
       cancelled = true;
     };
-  }, [open, album]);
+  }, [open, album, photos]);
 
   useEffect(() => {
     return () => {
@@ -141,7 +294,12 @@ export function BabyAlbum({ open }: Props) {
     void Promise.all(
       ids.map(async (id) => {
         if (fullUrls.current.has(id)) return;
-        const blob = await fetchAlbumImage(id, 'full');
+        const photo = photos.find((row) => row.id === id);
+        if (!photo) return;
+        const blob =
+          photo.source === 'drive'
+            ? await fetchAlbumPhotoBlob(photo.id.slice(6)).catch(() => null)
+            : await fetchAlbumImage(photo.id.slice(4), 'full');
         if (!blob || cancelled) return;
         const url = URL.createObjectURL(blob);
         fullUrls.current.set(id, url);
@@ -227,54 +385,96 @@ export function BabyAlbum({ open }: Props) {
     }
     setBusy('upload');
     setError('');
+    setNotice('');
     let done = 0;
+    let failed = false;
     try {
-      for (const file of files) {
-        const result = await uploadAlbumPhoto(file);
-        if (result === 'auth' || result === 'error' || result === 'rate_limit' || 'error' in result) {
-          setError(errorLabel(result));
-          break;
+      if (storageChoice === 'drive') {
+        const linked = driveAlbum ?? (await findMyFolder()) ?? (await createMyFolder());
+        for (const file of files) {
+          const prepared = await prepareAlbumPhoto(file);
+          if (prepared === 'auth' || prepared === 'error' || prepared === 'rate_limit' || 'error' in prepared) {
+            setError(errorLabel(prepared));
+            failed = true;
+            break;
+          }
+          await uploadDrivePhoto(linked.folderId, prepared.jpeg, prepared.takenAt);
+          done += 1;
+          setNotice(`${done} / ${files.length} photo${files.length > 1 ? 's' : ''} enregistrée${done > 1 ? 's' : ''}…`);
         }
-        done += 1;
-        setNotice(`${done} / ${files.length} photo${files.length > 1 ? 's' : ''} enregistrée${done > 1 ? 's' : ''}…`);
+        if (done) {
+          setNotice(
+            done === 1
+              ? 'Photo enregistrée dans ton Google Drive.'
+              : `${done} photos enregistrées dans ton Google Drive.`,
+          );
+          await load(failed);
+        }
+      } else {
+        for (const file of files) {
+          const result = await uploadAlbumPhoto(file);
+          if (result === 'auth' || result === 'error' || result === 'rate_limit' || 'error' in result) {
+            setError(errorLabel(result));
+            failed = true;
+            break;
+          }
+          done += 1;
+          setNotice(`${done} / ${files.length} photo${files.length > 1 ? 's' : ''} enregistrée${done > 1 ? 's' : ''}…`);
+        }
+        if (done) {
+          setNotice(done === 1 ? 'Photo enregistrée sur Mimom.' : `${done} photos enregistrées sur Mimom.`);
+          await load(failed);
+        }
       }
-      if (done) {
-        setNotice(done === 1 ? 'Photo enregistrée.' : `${done} photos enregistrées.`);
-        await load();
-      }
+    } catch (err) {
+      if (driveNeedsClick(err)) setNeedsDrive(true);
+      setError(driveErrorMessage(err));
     } finally {
       setBusy('');
       if (fileInput.current) fileInput.current.value = '';
     }
   };
 
-  const onDelete = async (photo: AlbumPhotoMeta) => {
-    if (!photo.canDelete) return;
-    setBusy('delete');
-    const result = await deleteAlbumPhoto(photo.id);
-    setBusy('');
-    if (result === 'auth' || result === 'error' || result === 'rate_limit' || 'error' in result) {
-      setError(errorLabel(result));
-      return;
-    }
-    const thumb = urls.current.get(photo.id);
+  const forgetUrls = (id: string) => {
+    const thumb = urls.current.get(id);
     if (thumb) {
       URL.revokeObjectURL(thumb);
-      urls.current.delete(photo.id);
+      urls.current.delete(id);
     }
-    const full = fullUrls.current.get(photo.id);
+    const full = fullUrls.current.get(id);
     if (full) {
       URL.revokeObjectURL(full);
-      fullUrls.current.delete(photo.id);
+      fullUrls.current.delete(id);
     }
-    const remaining = photos.length - 1;
-    if (remaining <= 0) closeLightbox();
-    else if (lightboxIndex != null && lightboxIndex >= remaining) setLightboxIndex(remaining - 1);
-    setNotice('Photo supprimée.');
-    await load();
   };
 
-  const renderTiles = (items: AlbumPhotoMeta[]) =>
+  const onDelete = async (photo: GalleryPhoto) => {
+    if (!photo.canDelete) return;
+    setBusy('delete');
+    try {
+      if (photo.source === 'drive') {
+        await deleteDrivePhoto(photo.id.slice(6));
+      } else {
+        const result = await deleteAlbumPhoto(photo.id.slice(4));
+        if (result === 'auth' || result === 'error' || result === 'rate_limit' || 'error' in result) {
+          setError(errorLabel(result));
+          return;
+        }
+      }
+      forgetUrls(photo.id);
+      const remaining = photos.length - 1;
+      if (remaining <= 0) closeLightbox();
+      else if (lightboxIndex != null && lightboxIndex >= remaining) setLightboxIndex(remaining - 1);
+      setNotice('Photo supprimée.');
+      await load();
+    } catch (err) {
+      setError(driveErrorMessage(err));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const renderTiles = (items: GalleryPhoto[]) =>
     items.map((photo) => (
       <button
         key={photo.id}
@@ -292,8 +492,8 @@ export function BabyAlbum({ open }: Props) {
     return (
       <>
         <p className="muted">
-          L’album est chiffré sur mimom.be. Connecte-toi avec Google. Le co-parent et les gardiens n’y ont accès que si
-          un parent l’ouvre dans Profil.
+          Connecte-toi avec Google pour ouvrir l’album. On te proposera ensuite de garder tes photos sur ton Google
+          Drive, ou sur Mimom.
         </p>
         <Link to="/profile" className="btn btn-primary album-link-btn">
           Aller au Profil
@@ -310,8 +510,8 @@ export function BabyAlbum({ open }: Props) {
     return (
       <>
         <p className="muted">
-          Un album par bébé, chiffré sur le serveur Mimom. Le co-parent et les gardiens ne voient les photos que si un
-          parent leur ouvre l’accès dans <Link to="/profile">Profil</Link>.
+          Le co-parent et les gardiens ne voient l’album que si un parent leur ouvre l’accès dans{' '}
+          <Link to="/profile">Profil</Link>.
         </p>
         {error ? <p className="muted album-error">{error}</p> : null}
       </>
@@ -337,11 +537,52 @@ export function BabyAlbum({ open }: Props) {
         multiple
         onChange={(e) => void onPickFiles(e.target.files)}
       />
-      <p className="muted">Photos chiffrées sur mimom.be. Elles ne passent pas par Google Drive.</p>
-      {album.canUpload ? (
+      {!storageChoice && album.canUpload ? (
+        <>
+          <p className="muted">
+            Proposition : garder les photos que tu ajoutes dans <strong>ton</strong> Google Drive. Tu en restes
+            propriétaire. Mimom les prépare sans les garder. Seule la personne qui a ajouté une photo peut la
+            supprimer. Les personnes qui ont accès à l’album les verront dans leur Google Drive (« Partagés avec
+            moi »), pas dans Mimom.
+          </p>
+          <Button disabled={Boolean(busy)} onClick={() => void chooseStorage('drive')}>
+            {busy === 'drive' ? 'Ouverture de Drive…' : 'Les garder sur mon Google Drive'}
+          </Button>
+          <Button tone="muted" disabled={Boolean(busy)} onClick={() => void chooseStorage('mimom')}>
+            Les garder sur Mimom pour l’instant
+          </Button>
+        </>
+      ) : (
+        <p className="muted">
+          {storageChoice === 'drive'
+            ? 'Les photos que tu ajoutes restent dans ton Google Drive. Tu en restes propriétaire. Seule la personne qui a ajouté une photo peut la supprimer. Les photos Drive des autres sont dans Google Drive, « Partagés avec moi ».'
+            : 'Les photos que tu ajoutes restent chiffrées sur Mimom. Seule la personne qui a ajouté une photo peut la supprimer.'}
+        </p>
+      )}
+      {storageChoice && needsDrive ? (
+        <Button disabled={Boolean(busy) || loading} onClick={() => void authorizeDrive()}>
+          Autoriser Google Drive
+        </Button>
+      ) : null}
+      {album.canUpload && storageChoice && !(storageChoice === 'drive' && needsDrive) ? (
         <Button disabled={Boolean(busy) || loading} onClick={() => fileInput.current?.click()}>
           {busy === 'upload' ? 'Envoi…' : 'Ajouter des photos'}
         </Button>
+      ) : null}
+      {driveAlbum?.webViewLink ? (
+        <a className="btn btn-muted album-link-btn" href={driveAlbum.webViewLink} target="_blank" rel="noreferrer">
+          Ouvrir mon dossier Drive
+        </a>
+      ) : null}
+      {storageChoice === 'mimom' ? (
+        <button type="button" className="linkish" onClick={() => void chooseStorage('drive')}>
+          Passer les prochaines photos sur mon Google Drive
+        </button>
+      ) : null}
+      {storageChoice === 'drive' ? (
+        <button type="button" className="linkish" onClick={() => void chooseStorage('mimom')}>
+          Garder les prochaines photos sur Mimom
+        </button>
       ) : null}
       <label className="album-zoom">
         <span>Aperçus</span>
@@ -372,7 +613,7 @@ export function BabyAlbum({ open }: Props) {
       {loading ? <p className="muted">Actualisation…</p> : null}
       {error ? <p className="muted album-error">{error}</p> : null}
       {notice ? <p className="muted">{notice}</p> : null}
-      {!loading && photos.length === 0 ? <p className="muted">Aucune photo pour l’instant.</p> : null}
+      {!loading && !needsDrive && photos.length === 0 ? <p className="muted">Aucune photo pour l’instant.</p> : null}
       {photos.length > 0 && groupByDate
         ? groups.map(([dateKey, items]) => (
             <section key={dateKey} className="album-day">
@@ -460,3 +701,4 @@ export function BabyAlbum({ open }: Props) {
     </>
   );
 }
+

@@ -93,9 +93,7 @@ function canManageGrants(access, targetRole) {
   return hasAlbumView(access) && targetRole === 'guardian';
 }
 
-function canDeletePhoto(access, photo, userId) {
-  if (access.role === 'owner') return true;
-  if (access.role === 'member' && hasAlbumView(access)) return true;
+function canDeletePhoto(photo, userId) {
   return photo.created_by === userId;
 }
 
@@ -237,7 +235,7 @@ export async function handleAlbumGet(pool, user, resolveBabyAccess) {
           createdAt: iso(row.created_at),
           width: row.width,
           height: row.height,
-          canDelete: canDeletePhoto(access, row, user.sub),
+          canDelete: canDeletePhoto(row, user.sub),
         })),
         members,
       },
@@ -276,6 +274,34 @@ export async function handleAlbumAccess(pool, user, body, resolveBabyAccess) {
     return { status: 200, body: { ok: true, userId: targetUserId, albumAccess: next } };
   } finally {
     client.release();
+  }
+}
+
+export async function handleAlbumPrepare(pool, user, req, resolveBabyAccess) {
+  const raw = await readRawBody(req, MAX_UPLOAD_BYTES + 64_000);
+  const file = parseMultipartFile(raw, req.headers['content-type']);
+  if (!file?.data?.length) return { status: 400, body: { error: 'file' } };
+  if (file.data.length > MAX_UPLOAD_BYTES) return { status: 413, body: { error: 'too_large' } };
+
+  const client = await pool.connect();
+  try {
+    const access = await resolveBabyAccess(client, user);
+    if (!hasAlbumView(access)) return { status: 403, body: { error: 'forbidden' } };
+  } finally {
+    client.release();
+  }
+
+  try {
+    const processed = await processImage(file.data);
+    return {
+      status: 200,
+      jpeg: processed.full,
+      takenAt: processed.takenAt.toISOString(),
+      width: processed.width,
+      height: processed.height,
+    };
+  } catch {
+    return { status: 400, body: { error: 'unsupported' } };
   }
 }
 
@@ -379,7 +405,7 @@ export async function handleAlbumDelete(pool, user, photoId, resolveBabyAccess) 
     );
     const photo = rows[0];
     if (!photo) return { status: 404, body: { error: 'not_found' } };
-    if (!canDeletePhoto(access, photo, user.sub)) return { status: 403, body: { error: 'forbidden' } };
+    if (!canDeletePhoto(photo, user.sub)) return { status: 403, body: { error: 'forbidden' } };
     await client.query(`UPDATE album_photos SET deleted_at = NOW() WHERE id = $1 AND baby_id = $2`, [
       photoId,
       access.babyId,

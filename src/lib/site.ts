@@ -22,7 +22,7 @@ export const SITE = {
   ],
   apiHost: 'mimom.be',
   apiUrl: 'https://mimom.be/api/',
-  legalUpdated: '14 septembre 2026',
+  legalUpdated: '23 décembre 2026',
 } as const;
 
 export const LEGAL_ROUTES = {

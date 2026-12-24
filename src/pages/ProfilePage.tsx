@@ -742,8 +742,10 @@ export function ProfilePage() {
         ) : (
           <>
             <p className="muted">
-              Un album par bébé, chiffré sur mimom.be. Le propriétaire y a toujours accès. Co-parent et gardiens, seulement
-              si un parent coche ci-dessous.
+              Un album par bébé. On propose à chaque personne de garder ses photos sur son Google Drive ; elle peut
+              aussi les laisser chiffrées sur Mimom. Le propriétaire y a toujours accès. Co-parent et gardiens, seulement
+              si un parent coche ci-dessous. Les dossiers Drive leur sont alors partagés en lecture seule. Le partage est
+              donné ou retiré quand la personne qui a ajouté les photos rouvre l’album.
             </p>
             {sharingError && openSection === 'album-access' ? <p className="muted">{sharingError}</p> : null}
             <div className="sharing-block">

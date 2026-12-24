@@ -38,11 +38,15 @@ export function ConfidentialitePage() {
           puis APIs publiques tierces ; texte mis en cache localement 24 h).
         </li>
         <li>
-          <strong>Album photos (optionnel)</strong> : un album par bébé, stocké <strong>chiffré</strong> (AES-256-GCM)
-          sur le VPS OVH, hors du dossier web. Les fichiers sont ré-encodés (métadonnées GPS retirées). Le propriétaire
-          y a accès ; le co-parent et les gardiens seulement si un parent ouvre l’accès dans Profil. Les photos ne sont
-          pas dans IndexedDB ni dans l’export JSON du suivi. Suppression du compte propriétaire = effacement des
-          fichiers.
+          <strong>Album photos (optionnel)</strong> : un album par bébé. Mimom propose à chaque personne de garder les
+          photos qu’elle ajoute dans <strong>son Google Drive</strong> : elle en reste propriétaire. Si elle refuse,
+          les photos restent <strong>chiffrées</strong> (AES-256-GCM) sur le VPS OVH, hors du dossier web. Les fichiers
+          sont ré-encodés (métadonnées GPS retirées). Le propriétaire y a accès ; le co-parent et les gardiens seulement
+          si un parent ouvre l’accès dans Profil. Seule la personne qui a ajouté une photo peut la supprimer. Les photos
+          ne sont pas dans IndexedDB ni dans l’export JSON du suivi. Suppression du compte propriétaire = effacement des
+          fichiers restés sur le VPS. Un dossier Google Drive est partagé en lecture seule avec les adresses Google des
+          personnes qui ont accès à l’album. Ce partage est donné ou retiré quand la personne qui a ajouté les photos
+          rouvre l’album ; elle peut aussi le retirer à tout moment depuis Google Drive.
         </li>
       </ul>
       <p>
@@ -60,8 +64,8 @@ export function ConfidentialitePage() {
           <strong>Synchronisation Google</strong> — votre consentement explicite lors de la connexion.
         </li>
         <li>
-          <strong>Album photos</strong> — votre consentement en ajoutant des photos ; l’accès co-parent / gardien est
-          donné explicitement par un parent dans Profil.
+          <strong>Album photos</strong> — votre consentement en ajoutant des photos, et, si vous l’acceptez, en
+          autorisant Google Drive ; l’accès co-parent / gardien est donné explicitement par un parent dans Profil.
         </li>
         <li>
           <strong>Horoscope</strong> — fonctionnalité de divertissement, sur la base de votre saisie de la date de
@@ -71,7 +75,10 @@ export function ConfidentialitePage() {
 
       <h2>Destinataires et sous-traitants</h2>
       <ul>
-        <li>Google LLC — authentification (Google Identity Services).</li>
+        <li>
+          Google LLC — authentification (Google Identity Services) et, si vous l’acceptez, stockage des photos
+          d’album sur votre Google Drive.
+        </li>
         <li>GitHub Pages — hébergement de l’application.</li>
         <li>OVH SAS — hébergement API et base PostgreSQL (France).</li>
         <li>
@@ -87,7 +94,7 @@ export function ConfidentialitePage() {
         <li>Session Abel : jusqu’à 90 jours d’inactivité (renouvelée à chaque usage), ou jusqu’à déconnexion / suppression du compte.</li>
         <li>Données serveur : tant que le compte Google reste lié, ou jusqu’à suppression via Profil.</li>
         <li>Cache horoscope : 24 h dans le navigateur.</li>
-        <li>Album : photos chiffrées sur le VPS jusqu’à suppression de la photo, de l’album (compte propriétaire) ou révocation d’accès (la photo reste, la personne ne la voit plus).</li>
+        <li>Album : photos sur votre Google Drive tant que vous les y laissez, ou photos chiffrées sur le VPS jusqu’à suppression de la photo, de l’album (compte propriétaire) ou révocation d’accès (la photo reste, la personne ne la voit plus).</li>
       </ul>
 
       <h2>Vos droits (RGPD)</h2>
@@ -102,8 +109,9 @@ export function ConfidentialitePage() {
         </li>
         <li>
           <strong>Suppression serveur</strong> : propriétaire — suppression du bébé pour tous ; co-parent — quitter le
-          partage sans effacer les données de l’autre parent (Profil, compte Google connecté). Les photos de l’album
-          sont effacées du VPS si le propriétaire supprime le compte.
+          partage sans effacer les données de l’autre parent (Profil, compte Google connecté). Les photos restées sur
+          le VPS sont effacées si le propriétaire supprime le compte. Les photos déjà dans votre Google Drive restent
+          sur votre compte Google.
         </li>
       </ul>
       <p>
@@ -116,9 +124,10 @@ export function ConfidentialitePage() {
 
       <h2>Sécurité</h2>
       <p>
-        L’API est accessible en HTTPS, authentifiée pour la sync, limitée en débit. L’album est chiffré hors du
-        répertoire web (AES-256-GCM, clé serveur). Les données locales dépendent de la sécurité de votre appareil et
-        navigateur.
+        L’API est accessible en HTTPS, authentifiée pour la sync, limitée en débit. Les photos laissées sur Mimom sont
+        chiffrées hors du répertoire web (AES-256-GCM, clé serveur). Les photos gardées sur Google Drive restent sur
+        le compte Google de la personne qui les a ajoutées. Les données locales dépendent de la sécurité de votre
+        appareil et navigateur.
       </p>
 
       <h2>Transferts hors UE</h2>

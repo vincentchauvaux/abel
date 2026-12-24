@@ -77,6 +77,37 @@ export async function uploadAlbumPhoto(file: File): Promise<ApiResult<AlbumPhoto
   return albumFetch<AlbumPhotoMeta>('/album/photos', { method: 'POST', body: data });
 }
 
+export async function prepareAlbumPhoto(
+  file: File,
+): Promise<ApiResult<{ jpeg: Blob; takenAt: string }>> {
+  const token = readGoogleToken();
+  if (!token) return 'auth';
+  const data = new FormData();
+  data.append('file', file, file.name || 'photo.jpg');
+  const res = await fetch(`${SYNC_URL}/album/prepare`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: data,
+  });
+  if (res.status === 401) {
+    clearAuthToken();
+    return 'auth';
+  }
+  if (res.status === 429) return 'rate_limit';
+  if (!res.ok) {
+    try {
+      const body = (await res.json()) as { error?: string };
+      return { error: body.error || 'error', status: res.status };
+    } catch {
+      return { error: 'error', status: res.status };
+    }
+  }
+  return {
+    jpeg: await res.blob(),
+    takenAt: res.headers.get('X-Photo-Taken-At') || new Date().toISOString(),
+  };
+}
+
 export async function deleteAlbumPhoto(id: string): Promise<ApiResult<{ ok: true }>> {
   return albumFetch(`/album/photos/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }

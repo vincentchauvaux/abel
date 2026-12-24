@@ -18,7 +18,7 @@ export function CguPage() {
       <ul>
         <li>L’app fonctionne hors ligne sur votre navigateur.</li>
         <li>La synchronisation cloud via Google est optionnelle.</li>
-        <li>L’album photos est optionnel, chiffré sur mimom.be, et n’est ouvert au co-parent / gardien que si un parent le décide.</li>
+        <li>L’album photos est optionnel. Mimom propose de garder les photos sur le Google Drive de la personne qui les ajoute ; elle peut aussi les laisser chiffrées sur mimom.be. L’album n’est ouvert au co-parent / gardien que si un parent le décide. Seule la personne qui a ajouté une photo peut la supprimer.</li>
         <li>L’éditeur peut faire évoluer ou interrompre le service sans préavis, dans la mesure du projet personnel.</li>
       </ul>
 

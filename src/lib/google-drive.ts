@@ -84,7 +84,7 @@ export function driveErrorMessage(error: unknown): string {
       return 'L’API Google Drive n’est pas encore activée pour ce projet Google Cloud.';
     }
     if (error.message.includes('insufficientPermissions') || error.message.includes('403')) {
-      return 'Google n’a pas autorisé l’accès au dossier. Recrée l’album ou colle le lien d’un dossier partagé avec ce compte.';
+      return 'Google n’a pas autorisé l’accès à ce dossier Drive. Vérifie le compte Google choisi, puis réessaie.';
     }
     return error.message;
   }
@@ -179,24 +179,29 @@ export async function listSharedDrives(): Promise<SharedDrive[]> {
   }
 }
 
+/** Dossiers album Mimom de ce bébé dont le compte connecté est propriétaire. */
 export async function findAppAlbumFolders(babyId: string): Promise<DriveFolder[]> {
   const q = [
     "appProperties has { key='mimom' and value='album' }",
     "mimeType = 'application/vnd.google-apps.folder'",
+    "'me' in owners",
     'trashed = false',
   ].join(' and ');
   const body = await driveJson<{ files?: DriveFolder[] }>(
-    `/files?q=${encodeURIComponent(q)}&supportsAllDrives=true&includeItemsFromAllDrives=true&fields=files(id,name,webViewLink,driveId,appProperties)&pageSize=20`,
+    `/files?q=${encodeURIComponent(q)}&fields=files(id,name,webViewLink,driveId,appProperties)&pageSize=20`,
   );
-  const files = body.files ?? [];
-  const matching = files.filter((row) => row.appProperties?.mimomBabyId === babyId);
-  return matching.length ? matching : files;
+  return (body.files ?? []).filter((row) => row.appProperties?.mimomBabyId === babyId);
 }
 
-export async function getDriveFolder(folderId: string): Promise<DriveFolder> {
-  return driveJson<DriveFolder>(
-    `/files/${encodeURIComponent(folderId)}?supportsAllDrives=true&fields=id,name,mimeType,webViewLink,driveId,trashed`,
+/** `null` si le dossier a disparu, est à la corbeille ou appartient à quelqu’un d’autre. */
+export async function getOwnAlbumFolder(folderId: string): Promise<DriveFolder | null> {
+  const res = await driveFetch(
+    `${DRIVE_API}/files/${encodeURIComponent(folderId)}?fields=id,name,webViewLink,driveId,trashed,ownedByMe`,
   );
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Erreur Drive (${res.status})`);
+  const folder = (await res.json()) as DriveFolder & { ownedByMe?: boolean };
+  return folder.trashed || !folder.ownedByMe ? null : folder;
 }
 
 export async function createAlbumFolder(params: {
@@ -216,23 +221,69 @@ export async function createAlbumFolder(params: {
   );
 }
 
-export async function shareAlbumFolder(folderId: string, emails: string[]): Promise<string[]> {
-  const unique = [...new Set(emails.map((email) => email.trim().toLowerCase()).filter(Boolean))];
-  const self = readGoogleUser()?.email.trim().toLowerCase();
+const SHARE_MARK = 'share_';
+
+/**
+ * Aligne le partage Drive sur les accès Mimom : lecture seule pour `allowed`,
+ * retrait pour les membres sans accès et les partages posés par Mimom auparavant.
+ * Les partages faits à la main avec des tiers ne sont pas touchés.
+ * Renvoie les adresses pour lesquelles le partage n’a pas pu être mis à jour.
+ */
+export async function syncAlbumShares(folderId: string, allowed: string[], members: string[]): Promise<string[]> {
+  const clean = (email: string) => email.trim().toLowerCase();
+  const self = clean(readGoogleUser()?.email ?? '');
+  const wanted = new Set(allowed.map(clean).filter((email) => email && email !== self));
+  const known = new Set(members.map(clean).filter(Boolean));
+  const base = `/files/${encodeURIComponent(folderId)}`;
+  const folder = await driveJson<{ appProperties?: Record<string, string> }>(`${base}?fields=appProperties`);
+  const body = await driveJson<{
+    permissions?: { id: string; type: string; role: string; emailAddress?: string }[];
+  }>(`${base}/permissions?fields=permissions(id,type,role,emailAddress)&pageSize=100`);
+
+  const marks: Record<string, string | null> = {};
   const failed: string[] = [];
-  for (const email of unique) {
-    if (email === self) continue;
+  const present = new Set<string>();
+
+  for (const permission of body.permissions ?? []) {
+    if (permission.type !== 'user' || permission.role === 'owner') continue;
+    const email = clean(permission.emailAddress ?? '');
+    const mark = `${SHARE_MARK}${permission.id}`;
+    const managed = Boolean(folder.appProperties?.[mark]);
     try {
-      await driveJson(
-        `/files/${encodeURIComponent(folderId)}/permissions?supportsAllDrives=true&sendNotificationEmail=true`,
-        {
-          method: 'POST',
-          body: JSON.stringify({ type: 'user', role: 'writer', emailAddress: email }),
-        },
-      );
+      if (wanted.has(email)) {
+        present.add(email);
+        if (permission.role !== 'reader') {
+          await driveJson(`${base}/permissions/${permission.id}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ role: 'reader' }),
+          });
+          marks[mark] = '1';
+        }
+      } else if (managed || known.has(email)) {
+        const res = await driveFetch(`${DRIVE_API}${base}/permissions/${permission.id}`, { method: 'DELETE' });
+        if (!res.ok && res.status !== 404) throw new Error('unshare');
+        if (managed) marks[mark] = null;
+      }
     } catch {
       failed.push(email);
     }
+  }
+
+  for (const email of wanted) {
+    if (present.has(email)) continue;
+    try {
+      const created = await driveJson<{ id: string }>(`${base}/permissions?sendNotificationEmail=true&fields=id`, {
+        method: 'POST',
+        body: JSON.stringify({ type: 'user', role: 'reader', emailAddress: email }),
+      });
+      marks[`${SHARE_MARK}${created.id}`] = '1';
+    } catch {
+      failed.push(email);
+    }
+  }
+
+  if (Object.keys(marks).length) {
+    await driveJson(base, { method: 'PATCH', body: JSON.stringify({ appProperties: marks }) });
   }
   return failed;
 }
@@ -249,7 +300,7 @@ function parseExifTime(raw: string | undefined, fallbackIso: string): string {
 export async function listAlbumPhotos(folderId: string): Promise<AlbumPhoto[]> {
   const photos: AlbumPhoto[] = [];
   let pageToken = '';
-  const q = `'${folderId.replace(/'/g, "\\'")}' in parents and trashed = false and mimeType contains 'image/'`;
+  const q = `'${folderId.replace(/'/g, "\\'")}' in parents and 'me' in owners and trashed = false and mimeType contains 'image/'`;
   do {
     const params = new URLSearchParams({
       q,
@@ -296,17 +347,17 @@ function scaledThumb(url: string | undefined, size: number): string | undefined 
   return url.replace(/=s\d+/, `=s${size}`).replace(/=w\d+/, `=w${size}`);
 }
 
-export async function uploadAlbumPhoto(folderId: string, file: File): Promise<void> {
-  const takenAt = new Date(file.lastModified).toISOString();
+export async function uploadAlbumPhoto(folderId: string, file: Blob, takenAt?: string): Promise<void> {
+  const when = takenAt || new Date().toISOString();
   const metadata = {
-    name: file.name || `photo-${Date.now()}.jpg`,
+    name: `mimom-${when.slice(0, 19).replace(/[:T]/g, '-')}.jpg`,
     parents: [folderId],
-    createdTime: takenAt,
+    createdTime: when,
     appProperties: { mimom: 'photo' },
   };
   const boundary = `mimom_${crypto.randomUUID()}`;
   const metaPart = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n`;
-  const fileHeader = `--${boundary}\r\nContent-Type: ${file.type || 'application/octet-stream'}\r\n\r\n`;
+  const fileHeader = `--${boundary}\r\nContent-Type: image/jpeg\r\n\r\n`;
   const closing = `\r\n--${boundary}--\r\n`;
   const body = new Blob([metaPart, fileHeader, file, closing]);
   const res = await driveFetch(`${DRIVE_UPLOAD}?uploadType=multipart&supportsAllDrives=true`, {
@@ -324,6 +375,14 @@ export async function uploadAlbumPhoto(folderId: string, file: File): Promise<vo
     }
     throw new Error(detail);
   }
+}
+
+export async function deleteDrivePhoto(fileId: string): Promise<void> {
+  const res = await driveFetch(
+    `${DRIVE_API}/files/${encodeURIComponent(fileId)}?supportsAllDrives=true`,
+    { method: 'DELETE' },
+  );
+  if (!res.ok && res.status !== 404) throw new Error('Suppression Drive impossible.');
 }
 
 export async function fetchAlbumPhotoBlob(fileId: string): Promise<Blob> {

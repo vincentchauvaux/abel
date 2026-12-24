@@ -87,15 +87,15 @@ Cartes **Favoris** (si configurés, sinon **+** / select pour en ajouter) : racc
 
 ## Page Bébé
 
-Identité du nourrisson, séparée du compte parent : **photo** (rond au-dessus du prénom, redimensionnée localement, éditable ; `+` si vide), prénom, date de naissance (`bornOn`, jour calendaire local), âge, **album photos** (VPS chiffré, un album par bébé), **objectifs perso** (repas toutes les X h, biberon ml/cl optionnel par repas, **couche X min avant ou après le repas**), **exercices** (intitulé + durée ; tuiles dans **Outils → Exercices**, favoris, décompte, sonnerie ; séances `exercise_sessions` dans le journal), **info** (fiches de lecture traditionnelle, hors sync : calendrier des bonds 0–84 semaines, **nuages** (orage) et **soleils** (meilleur jour), semaine en cours si date de naissance ; d’autres fiches s’ajoutent progressivement ; pas un avis médical), **horoscope du jour** (API via le VPS, cache local hors ligne), lectures traditionnelles occidentale et chinoise (cinq éléments), alertes. Une phrase en petit à la fin : Mimom n’est pas un avis médical.
+Identité du nourrisson, séparée du compte parent : **photo** (rond au-dessus du prénom, redimensionnée localement, éditable ; `+` si vide), prénom, date de naissance (`bornOn`, jour calendaire local), âge, **album photos** (proposition Google Drive, sinon VPS chiffré ; un album par bébé), **objectifs perso** (repas toutes les X h, biberon ml/cl optionnel par repas, **couche X min avant ou après le repas**), **exercices** (intitulé + durée ; tuiles dans **Outils → Exercices**, favoris, décompte, sonnerie ; séances `exercise_sessions` dans le journal), **info** (fiches de lecture traditionnelle, hors sync : calendrier des bonds 0–84 semaines, **nuages** (orage) et **soleils** (meilleur jour), semaine en cours si date de naissance ; d’autres fiches s’ajoutent progressivement ; pas un avis médical), **horoscope du jour** (API via le VPS, cache local hors ligne), lectures traditionnelles occidentale et chinoise (cinq éléments), alertes. Une phrase en petit à la fin : Mimom n’est pas un avis médical.
 
 Le rappel repas du module Allaitement et l’objectif repas de Bébé sont la même règle (`delayMinutes`). Au sein, aucune quantité n’est demandée. Le biberon **exige** les ml à la saisie ; la quantité objectif est optionnelle sur Bébé. Le rappel couche (`diaperMinutes`, `diaperWhen` : `before` | `after`) part du dernier repas (tétée terminée ou biberon), pas de la dernière couche. Le lait tiré alimente un stock (`remainingMl`, `stockNo` visible) sélectionnable au biberon.
 
-### Album (VPS chiffré)
+### Album (proposition Drive, sinon VPS chiffré)
 
-Un album par bébé. **Pas Google Drive** pour l’instant (code Drive conservé pour plus tard). Photos **hors IndexedDB / hors sync Dexie** : API dédiée, fichiers **AES-256-GCM** dans `ALBUM_DIR` (défaut `/var/lib/abel/album`, chmod 700), hors webroot. Clé `ALBUM_ENCRYPTION_KEY` (32 octets hex) dans `server/.env`, dérivée par bébé (HKDF). Ré-encodage JPEG (EXIF/GPS retirés, max 2400 px, 8 Mo, 400 photos). GET image uniquement avec session Abel (blob côté client, pas d’URL signée). Propriétaire : accès toujours. **Co-parent et gardien** : case **Profil → Accès à l’album** (propriétaire ouvre le co-parent ; un parent qui a l’album peut ouvrir un gardien). Galerie **masonry** par défaut, curseur d’aperçus, case **Grouper par date** (même ordre, titres de jour). **Lightbox** : une photo à la fois, glisser gauche/droite (ou flèches) pour défiler, glisser vers le bas ou ✕ pour fermer. Suppression compte propriétaire = effacement des fichiers.
+Un album par bébé. À l’ouverture, Mimom **propose** de garder les photos ajoutées dans le **Google Drive de la personne** (`drive.file`, dossier `Mimom — {bébé}`). Elle en reste propriétaire. Elle peut refuser et laisser les photos **chiffrées** sur le VPS. Le choix est local (`abel.album-storage.{babyId}`) et se change pour les photos suivantes. Les photos déjà sur le VPS ne sont pas déplacées. Photos **hors IndexedDB / hors sync Dexie**. Si Drive : `POST /album/prepare` ré-encode le JPEG (EXIF/GPS retirés, max 2400 px) et renvoie les octets ; Mimom ne les garde pas ; le client les envoie sur Drive. Si Mimom : fichiers **AES-256-GCM** dans `ALBUM_DIR` (défaut `/var/lib/abel/album`, chmod 700), hors webroot. Clé `ALBUM_ENCRYPTION_KEY` (32 octets hex) dans `server/.env`, dérivée par bébé (HKDF). Max 8 Mo, 400 photos. GET image VPS uniquement avec session Abel (blob côté client, pas d’URL signée). **Seul l’auteur** (`created_by`) peut supprimer une photo. Propriétaire : accès toujours. **Co-parent et gardien** : case **Profil → Accès à l’album** (propriétaire ouvre le co-parent ; un parent qui a l’album peut ouvrir un gardien). Partage Drive en lecture seule vers ces e-mails, aligné (`syncAlbumShares` : ajout une seule fois, retrait) quand l’auteur des photos rouvre l’album. Avec `drive.file`, Mimom n’affiche que les photos Drive **du compte connecté** (plus les photos VPS) ; celles des autres se voient dans Google Drive, « Partagés avec moi ». Un dossier Drive existant reste affiché même si le choix repasse sur Mimom. Galerie **masonry** par défaut, curseur d’aperçus, case **Grouper par date** (même ordre, titres de jour). **Lightbox** : une photo à la fois, glisser gauche/droite (ou flèches) pour défiler, glisser vers le bas ou ✕ pour fermer. Suppression compte propriétaire = effacement des fichiers VPS ; les fichiers Drive restent sur le compte Google.
 
-API : `GET /album`, `PATCH /album/access`, `POST /album/photos`, `GET|DELETE /album/photos/:id`. Nginx `location /api/album` (sans slash final, sinon 301 → 404) et `client_max_body_size 10m`.
+API : `GET /album`, `PATCH /album/access`, `POST /album/prepare`, `POST /album/photos`, `GET|DELETE /album/photos/:id`. Nginx `location /api/album` (sans slash final, sinon 301 → 404) et `client_max_body_size 10m`. CORS expose `X-Photo-Taken-At`.
 
 ## Auth Google
 
@@ -137,7 +137,7 @@ La session Abel est stockée localement (pas le jeton Google, trop court). Sans 
 Pages accessibles depuis **Profil** ou `/legal/*` :
 
 - **Mentions légales** — éditeur, hébergeurs (GitHub Pages + OVH).
-- **Politique de confidentialité** — RGPD, finalités, droits, export/suppression (album chiffré sur le VPS). URL Play : `https://mimom.be/privacy.html`.
+- **Politique de confidentialité** — RGPD, finalités, droits, export/suppression (album sur Google Drive ou chiffré sur le VPS). URL Play : `https://mimom.be/privacy.html`.
 - **CGU** — conditions d’utilisation.
 - **Avertissement santé** — pas un dispositif médical.
 
@@ -169,7 +169,7 @@ Bandeau de consentement à la première visite (stockage local). Connexion Googl
 - Rate limiting API (`/horoscope`, `/sync`, `/sharing`, `/invites`, `/account`, `/session`) + Nginx `limit_req`.
 - En-têtes : `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `HSTS` (nginx).
 - `VITE_GOOGLE_CLIENT_ID` via secrets — pas de Client ID en dur dans le code.
-- Album : fichiers hors webroot, chiffrés AES-256-GCM, lecture uniquement avec session Abel, accès co-parent/gardien par grant explicite.
+- Album : proposition `drive.file` (photos sur le Google Drive de la personne, Mimom ne les garde pas) ou, si refus, fichiers hors webroot chiffrés AES-256-GCM. Lecture VPS uniquement avec session Abel, accès co-parent/gardien par grant explicite. Seul l’auteur peut supprimer une photo. Les photos déjà sur le VPS ne sont pas déplacées.
 - Pas de cookies de traçage tiers.
 
 ## Stack
@@ -274,7 +274,7 @@ babies (name, bornOn, photoUrl)
  ├── reminder_rules (delayMinutes, bottleMl, bottleMinutes, diaperMinutes, diaperWhen)
  ├── exercise_items (title, durationMinutes, startedAt)
  ├── exercise_sessions (exerciseItemId, title, durationMinutes, startedAt, endedAt)
- └── album_photos (VPS only, chiffré — pas Dexie)
+ └── album_photos (photos gardées sur le VPS, chiffrées — les photos Drive n’ont pas de ligne ; pas Dexie)
 ```
 
 Chaque table métier : `id` UUID, `babyId`, timestamps UTC, `deletedAt` (soft delete), `syncStatus`. Les entrées (sauf `babies` / `reminder_rules` / segments) ont `createdBy` (Google `sub`) à la création.

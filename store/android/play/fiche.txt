@@ -40,7 +40,7 @@ L’application fonctionne dans le navigateur et hors ligne. Les heures s’affi
 
 Mimom n’est pas un dispositif médical et ne donne pas de conseil de santé. Les rappels (repas, couche, etc.) sont des règles que vous choisissez.
 
-En option : connexion avec Google pour synchroniser entre appareils, inviter un co-parent ou un gardien, et un album photos chiffré sur mimom.be.
+En option : connexion avec Google pour synchroniser entre appareils, inviter un co-parent ou un gardien, et un album photos. Mimom propose de garder les photos ajoutées sur le Google Drive de la personne (elle en reste propriétaire) ; elle peut aussi les laisser chiffrées sur mimom.be. Seule la personne qui a ajouté une photo peut la supprimer.
 
 Site : https://mimom.be/
 Avertissement santé : https://mimom.be/#/legal/medical
