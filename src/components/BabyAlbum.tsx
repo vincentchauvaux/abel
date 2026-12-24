@@ -104,6 +104,7 @@ export function BabyAlbum({ open, babyId, babyName }: Props) {
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [shareWarning, setShareWarning] = useState('');
   const [notice, setNotice] = useState('');
   const [needsDrive, setNeedsDrive] = useState(false);
   const [storageChoice, setStorageChoice] = useState<AlbumStorageChoice | null>(() =>
@@ -155,7 +156,7 @@ export function BabyAlbum({ open, babyId, babyName }: Props) {
         .map((member) => member.email as string),
       others.map((member) => member.email as string),
     );
-    if (failed.length) setError(`Partage Drive à vérifier pour : ${failed.join(', ')}.`);
+    setShareWarning(failed.length ? `Partage Drive à vérifier pour : ${failed.join(', ')}.` : '');
   };
 
   /** Dossier déjà créé par ce compte pour ce bébé, sinon `null`. */
@@ -196,7 +197,10 @@ export function BabyAlbum({ open, babyId, babyName }: Props) {
 
   const load = async (keepError = false) => {
     setLoading(true);
-    if (!keepError) setError('');
+    if (!keepError) {
+      setError('');
+      setShareWarning('');
+    }
     const result = await fetchAlbum();
     if (result === 'auth' || result === 'error' || result === 'rate_limit' || 'error' in result) {
       setAlbum(null);
@@ -556,8 +560,7 @@ export function BabyAlbum({ open, babyId, babyName }: Props) {
         <p className="muted">
           {storageChoice === 'drive'
             ? 'Tes prochaines photos iront dans ton Google Drive. Tu en restes propriétaire.'
-            : 'Tes prochaines photos resteront chiffrées sur Mimom.'}{' '}
-          Pour changer : <Link to="/profile" state={{ open: 'album-access' }}>Profil → Accès à l’album</Link>.
+            : 'Tes prochaines photos resteront chiffrées sur Mimom.'}
         </p>
       )}
       {storageChoice && needsDrive ? (
@@ -616,6 +619,12 @@ export function BabyAlbum({ open, babyId, babyName }: Props) {
               </div>
             )
           : null}
+      {shareWarning ? <p className="muted album-error">{shareWarning}</p> : null}
+      {storageChoice ? (
+        <p className="muted">
+          Pour changer : <Link to="/profile" state={{ open: 'album-access' }}>Profil → Accès à l’album</Link>.
+        </p>
+      ) : null}
       {driveAlbum?.webViewLink ? (
         <a className="btn btn-muted album-link-btn" href={driveAlbum.webViewLink} target="_blank" rel="noreferrer">
           Ouvrir mon dossier Drive
