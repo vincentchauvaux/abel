@@ -16,6 +16,8 @@ certbot --nginx -d mimom.be -d www.mimom.be
 bash /opt/abel/deploy/bootstrap-vps.sh
 ```
 
+Ensuite, un push sur `main` redéploie mimom.be via GitHub Actions (`.github/workflows/deploy-vps.yml`).
+
 ## Google OAuth (obligatoire pour la connexion)
 
 [Console Google Cloud → Identifiants](https://console.cloud.google.com/apis/credentials) → client OAuth « Application Web » :

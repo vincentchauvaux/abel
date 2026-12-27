@@ -44,7 +44,7 @@ src/
 
 Pages se déploie via GitHub Actions (workflow `.github/workflows/pages.yml`). Dans le repo : **Settings → Pages → Source = GitHub Actions** (pas « Deploy from a branch », sinon écran blanc / 404 sur `main.tsx`).
 
-Déploiement API : `deploy/bootstrap-vps.sh` (snippet `deploy/nginx-abel.conf.example`).
+**mimom.be** se déploie aussi tout seul à chaque push sur `main` (workflow `.github/workflows/deploy-vps.yml`) : SSH vers le VPS, puis `deploy/bootstrap-vps.sh`. Secrets repo : `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` (clé dédiée, commande forcée côté serveur). Relance manuelle : Actions → Deploy mimom.be.
 
 En local : `npm install && npm run dev` puis ouvrir `http://localhost:5173/abel/`.
 
@@ -128,7 +128,7 @@ API Node (`server/`) sur `127.0.0.1:3030`, Nginx `/abel/api/`, PostgreSQL local.
 - Offline-first : saisie locale immédiate, envoi dès réseau + session Google. Un **pull** VPS n’écrase pas une ligne `pending` plus récente que le serveur ; si le serveur a une version plus récente, elle remplace la copie locale. Un sommeil encore ouvert depuis plus de 24 h et absent du serveur est retiré (chrono oublié), sans inventer une heure de réveil.
 - **Co-parent temps réel (onglet ouvert)** : push auto ~2 s après chaque changement (~0,6 s pour start/stop chrono) ; au retour d’onglet et toutes les 20 s : pull puis envoi du pending, pour que l’autre parent voie tétée/sommeil/tire-lait en cours. Sur mobile, **tirer vers le bas** quand on est déjà tout en haut actualise de la même façon.
 
-Déploiement : `GOOGLE_CLIENT_ID=... deploy/bootstrap-vps.sh` sur le VPS (clone `/opt/abel`, Postgres, PM2, Nginx). Snippet : `deploy/nginx-abel.conf.example` (déclarer `limit_req_zone` dans `http {}`).
+Déploiement : push sur `main` (GitHub Actions) ou `GOOGLE_CLIENT_ID=... deploy/bootstrap-vps.sh` sur le VPS (clone `/opt/abel`, Postgres, PM2, Nginx). Snippet : `deploy/nginx-abel.conf.example` (déclarer `limit_req_zone` dans `http {}`).
 
 La session Abel est stockée localement (pas le jeton Google, trop court). Sans session valide, l’app continue hors ligne. Sur Profil : rien d’alarmant si la sync est OK ; bouton Google de reconnexion seulement si la session a expiré (90 jours sans usage) ou a été révoquée.
 
