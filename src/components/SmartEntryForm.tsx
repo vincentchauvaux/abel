@@ -36,7 +36,7 @@ import {
   splitDatetimeLocal,
   toDatetimeLocalValue,
 } from '@/lib/dates';
-import { diaperLabel, measurementLabel, milkLabel, sideLabel } from '@/lib/labels';
+import { diaperLabel, measurementLabel, milkChipClass, milkLabel, sideLabel } from '@/lib/labels';
 import { stockIdLabel } from '@/lib/milk-stock';
 import { ensureNoteNotifyPermission } from '@/lib/note-reminders';
 import { notifyDiaperFromGoals, notifyMealFromGoals } from '@/lib/reminders';
@@ -567,6 +567,7 @@ export function SmartEntryForm({ defaultType = 'feeding', onSaved }: Props) {
                 key={m}
                 label={milkLabel[m]}
                 selected={milkType === m}
+                className={milkChipClass(m)}
                 onClick={() => {
                   setMilkType(m);
                   if (m === 'FORMULA') setStockId(null);

@@ -28,6 +28,18 @@ export const milkLabel: Record<MilkType, string> = {
   FORMULA: 'Lait infantile',
 };
 
+export function bottleTone(milkType: MilkType): 'bottle-breast' | 'bottle-formula' {
+  return milkType === 'BREAST_MILK' ? 'bottle-breast' : 'bottle-formula';
+}
+
+export function milkChipClass(milkType: MilkType): 'chip-breast-milk' | 'chip-formula' {
+  return milkType === 'BREAST_MILK' ? 'chip-breast-milk' : 'chip-formula';
+}
+
+export function milkLineClass(milkType: MilkType): 'milk-breast' | 'milk-formula' {
+  return milkType === 'BREAST_MILK' ? 'milk-breast' : 'milk-formula';
+}
+
 export const measurementLabel: Record<MeasurementType, string> = {
   WEIGHT: 'Poids',
   HEIGHT: 'Taille',

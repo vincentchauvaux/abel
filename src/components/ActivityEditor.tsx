@@ -35,7 +35,7 @@ import {
   splitDatetimeLocal,
   toDatetimeLocalValue,
 } from '@/lib/dates';
-import { diaperLabel, feedingSidesLabel, milkLabel, sideLabel } from '@/lib/labels';
+import { diaperLabel, feedingSidesLabel, milkChipClass, milkLabel, sideLabel } from '@/lib/labels';
 import { ensureNoteNotifyPermission } from '@/lib/note-reminders';
 
 type NoteMode = 'note' | 'todo' | 'remind';
@@ -630,7 +630,13 @@ export function ActivityEditor({ item, onClose }: Props) {
         {item.kind === 'bottle' ? (
           <div className="row">
             {(['FORMULA', 'BREAST_MILK'] as const).map((m) => (
-              <Chip key={m} label={milkLabel[m]} selected={kind === m} onClick={() => setKind(m)} />
+              <Chip
+                key={m}
+                label={milkLabel[m]}
+                selected={kind === m}
+                className={milkChipClass(m)}
+                onClick={() => setKind(m)}
+              />
             ))}
           </div>
         ) : null}

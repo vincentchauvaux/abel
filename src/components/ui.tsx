@@ -90,13 +90,18 @@ export function Chip({
   label,
   selected,
   onClick,
+  className,
 }: {
   label: string;
   selected: boolean;
   onClick: () => void;
+  className?: string;
 }) {
   return (
-    <button type="button" className={`chip ${selected ? 'on' : ''}`} onClick={onClick}>
+    <button
+      type="button"
+      className={['chip', selected ? 'on' : '', className].filter(Boolean).join(' ')}
+      onClick={onClick}>
       {label}
     </button>
   );

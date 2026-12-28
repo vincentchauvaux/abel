@@ -5,6 +5,7 @@ import { useDb } from '@/db/DbProvider';
 import type { ActivityItem } from '@/lib/activity';
 import { formatDateTime, formatMeasureDate, formatTime } from '@/lib/dates';
 import { readGoogleUser } from '@/lib/google';
+import { milkLabel, milkLineClass } from '@/lib/labels';
 import { temperatureLevelClass } from '@/lib/temperature';
 
 export function JournalActor({ createdBy }: { createdBy?: string | null }) {
@@ -42,25 +43,39 @@ export function JournalLine({
 }) {
   const [busy, setBusy] = useState(false);
   const detailClass = item.tempCelsius != null ? temperatureLevelClass(item.tempCelsius) : 'muted';
+  const milkClass = item.kind === 'bottle' && item.milkType ? ` ${milkLineClass(item.milkType)}` : '';
   const when =
     item.kind === 'measurement'
       ? formatMeasureDate(item.at)
       : showDate
         ? formatDateTime(item.at)
         : formatTime(item.at);
+  const milkName = item.kind === 'bottle' && item.milkType ? milkLabel[item.milkType] : null;
+  const detailRest =
+    milkName && item.detail.includes(milkName)
+      ? item.detail.replace(` · ${milkName}`, '')
+      : item.detail;
   const body = (
     <span className="log-line-body">
       <span>
         <strong>{when}</strong>
         <span className="muted"> · {item.title}</span>
       </span>
-      <span className={detailClass}>{item.detail}</span>
+      <span className={detailClass}>
+        {detailRest}
+        {milkName ? (
+          <>
+            {' · '}
+            <span className="milk-kind">{milkName}</span>
+          </>
+        ) : null}
+      </span>
     </span>
   );
 
   if (onRestore) {
     return (
-      <div className="line log-line-static journal-trash-line">
+      <div className={`line log-line-static journal-trash-line${milkClass}`}>
         {body}
         <button
           type="button"
@@ -85,10 +100,10 @@ export function JournalLine({
   );
   if (onClick) {
     return (
-      <button type="button" className="line log-line" onClick={onClick}>
+      <button type="button" className={`line log-line${milkClass}`} onClick={onClick}>
         {inner}
       </button>
     );
   }
-  return <div className="line log-line-static">{inner}</div>;
+  return <div className={`line log-line-static${milkClass}`}>{inner}</div>;
 }

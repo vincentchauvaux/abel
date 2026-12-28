@@ -14,7 +14,7 @@ import type { BottleFeed, MilkType, PumpingSession } from '@/db/types';
 import { bottleFeedToActivity, type ActivityItem } from '@/lib/activity';
 import { formatDateTime, nowIso, parseDecimal, startOfLocalDay } from '@/lib/dates';
 import { stockIdLabel } from '@/lib/milk-stock';
-import { milkLabel } from '@/lib/labels';
+import { milkChipClass, milkLabel } from '@/lib/labels';
 import { notifyDiaperFromGoals, notifyMealFromGoals } from '@/lib/reminders';
 import { returnHome } from '@/lib/return-home';
 
@@ -64,6 +64,7 @@ export function BottlePage() {
               key={type}
               label={milkLabel[type]}
               selected={milkType === type}
+              className={milkChipClass(type)}
               onClick={() => {
                 setMilkType(type);
                 if (type === 'FORMULA') setStockId(null);

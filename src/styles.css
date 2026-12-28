@@ -5,6 +5,8 @@
   --primary: #c45c4a;
   --primary-dark: #a34838;
   --accent: #5e7f6a;
+  --breast-milk: #5e7f6a;
+  --formula: #c4922a;
   --text: #2a2421;
   --text-muted: #7a716b;
   --border: #e6ddd4;
@@ -268,6 +270,14 @@ h2 {
 .chip.on {
   background: var(--primary);
   color: #fff;
+}
+
+.chip.on.chip-breast-milk {
+  background: var(--breast-milk);
+}
+
+.chip.on.chip-formula {
+  background: var(--formula);
 }
 
 .big {
@@ -1309,8 +1319,13 @@ input.native-picker::-webkit-calendar-picker-indicator {
   background: var(--primary);
 }
 
-.bar.bottle {
-  background: var(--accent, #c45);
+.bar.bottle,
+.bar.bottle-breast {
+  background: var(--breast-milk);
+}
+
+.bar.bottle-formula {
+  background: var(--formula);
 }
 
 .bar-legend {
@@ -1337,8 +1352,13 @@ input.native-picker::-webkit-calendar-picker-indicator {
   background: var(--primary);
 }
 
-.bar-legend .leg-bottle::before {
-  background: var(--accent, #c45);
+.bar-legend .leg-bottle::before,
+.bar-legend .leg-bottle-breast::before {
+  background: var(--breast-milk);
+}
+
+.bar-legend .leg-bottle-formula::before {
+  background: var(--formula);
 }
 
 .bar-legend .leg-pee::before {
@@ -1418,8 +1438,13 @@ input.native-picker::-webkit-calendar-picker-indicator {
   background: var(--primary);
 }
 
-.bar-seg.bottle {
-  background: var(--accent, #c45);
+.bar-seg.bottle,
+.bar-seg.bottle-breast {
+  background: var(--breast-milk);
+}
+
+.bar-seg.bottle-formula {
+  background: var(--formula);
 }
 
 .bar-seg-value {
@@ -2090,6 +2115,14 @@ button.timer-edit:active {
 
 .sleep-agenda-meal {
   fill: var(--primary);
+}
+
+.sleep-agenda-meal.bottle-breast {
+  fill: var(--breast-milk);
+}
+
+.sleep-agenda-meal.bottle-formula {
+  fill: var(--formula);
 }
 
 .sleep-agenda-value {
@@ -2796,6 +2829,30 @@ button.timer-edit:active {
 
 .log-line:last-child {
   border-bottom: 0;
+}
+
+.log-line.milk-breast,
+.log-line-static.milk-breast {
+  box-shadow: inset 3px 0 0 var(--breast-milk);
+  padding-left: 8px;
+}
+
+.log-line.milk-formula,
+.log-line-static.milk-formula {
+  box-shadow: inset 3px 0 0 var(--formula);
+  padding-left: 8px;
+}
+
+.log-line.milk-breast .milk-kind,
+.log-line-static.milk-breast .milk-kind {
+  color: var(--breast-milk);
+  font-weight: 700;
+}
+
+.log-line.milk-formula .milk-kind,
+.log-line-static.milk-formula .milk-kind {
+  color: var(--formula);
+  font-weight: 700;
 }
 
 .log-line-body {

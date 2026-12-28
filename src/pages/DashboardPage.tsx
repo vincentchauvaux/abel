@@ -79,6 +79,7 @@ import {
   weekdayShort,
   type Period,
 } from '@/lib/dates';
+import { bottleTone } from '@/lib/labels';
 import { formatTemperature, temperatureLevelClass } from '@/lib/temperature';
 import { startExerciseWithAlarm } from '@/lib/exercise-alarm';
 import {
@@ -113,7 +114,7 @@ function latestMeasure(measures: Measurement[], type: MeasurementType) {
   return measures.find((row) => row.type === type);
 }
 
-type BarTone = 'sleep' | 'pee' | 'poo' | 'both' | 'meal' | 'breast' | 'bottle';
+type BarTone = 'sleep' | 'pee' | 'poo' | 'both' | 'meal' | 'breast' | 'bottle' | 'bottle-breast' | 'bottle-formula';
 
 type BarSegment = { key: string; value: number; tone: BarTone; display?: string };
 
@@ -164,7 +165,7 @@ function mealBarsForDay(
         label: formatTime(row.fedAt),
         value: Math.max(8, Math.round(ml / 6) || 8),
         display: String(ml),
-        tone: 'bottle' as const,
+        tone: bottleTone(row.milkType),
         at: row.fedAt,
       };
     });
@@ -710,15 +711,21 @@ export function DashboardPage() {
       (row) => localDateKey(row.startedAt) === day && isNotFuture(row.startedAt, now),
     );
     const bottleRows = bottles.filter((row) => localDateKey(row.fedAt) === day && isNotFuture(row.fedAt, now));
+    const breastMilkRows = bottleRows.filter((row) => row.milkType === 'BREAST_MILK');
+    const formulaRows = bottleRows.filter((row) => row.milkType === 'FORMULA');
     return {
       day,
       breastCount: breastRows.length,
       bottleCount: bottleRows.length,
+      breastMilkCount: breastMilkRows.length,
+      formulaCount: formulaRows.length,
       breastMin: sessions.reduce(
         (sum, row) => sum + minutesOnLocalDay(row.startedAt, row.endedAt, day, now),
         0,
       ),
       bottleMl: bottleRows.reduce((sum, row) => sum + (Number(row.amountMl) || 0), 0),
+      breastMilkMl: breastMilkRows.reduce((sum, row) => sum + (Number(row.amountMl) || 0), 0),
+      formulaMl: formulaRows.reduce((sum, row) => sum + (Number(row.amountMl) || 0), 0),
     };
   });
   const feedSessionBars = sessionBarsForDay(sessions, todayKey, now);
@@ -730,7 +737,8 @@ export function DashboardPage() {
     : mealByDay.map((row) => {
         const total = row.breastCount + row.bottleCount;
         const minLabel = formatCompactMinutes(row.breastMin);
-        const mlLabel = row.bottleMl > 0 ? String(row.bottleMl) : '';
+        const breastMilkLabel = row.breastMilkMl > 0 ? String(row.breastMilkMl) : '';
+        const formulaLabel = row.formulaMl > 0 ? String(row.formulaMl) : '';
         return {
           key: row.day,
           label: dayLabel(row.day),
@@ -744,10 +752,16 @@ export function DashboardPage() {
               display: minLabel,
             },
             {
-              key: 'bottle',
-              value: row.bottleCount,
-              tone: 'bottle',
-              display: mlLabel,
+              key: 'bottle-breast',
+              value: row.breastMilkCount,
+              tone: 'bottle-breast',
+              display: breastMilkLabel,
+            },
+            {
+              key: 'bottle-formula',
+              value: row.formulaCount,
+              tone: 'bottle-formula',
+              display: formulaLabel,
             },
           ],
         };
@@ -883,7 +897,8 @@ export function DashboardPage() {
           legend={
             <div className="bar-legend">
               <span className="leg-breast">Tétées</span>
-              <span className="leg-bottle">Biberons</span>
+              <span className="leg-bottle-breast">Lait maternel</span>
+              <span className="leg-bottle-formula">Lait infantile</span>
             </div>
           }
           empty={isToday ? 'Aucun repas aujourd’hui.' : 'Aucun repas sur cette période.'}

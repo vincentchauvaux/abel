@@ -97,6 +97,7 @@ export type ActivityItem = {
   startAt?: string;
   stockNo?: number | null;
   deletedAt?: string | null;
+  milkType?: BottleFeed['milkType'];
 };
 
 export function feedingSessionToActivity(row: FeedingSession, sides: readonly Side[] = []): ActivityItem {
@@ -124,6 +125,7 @@ export function bottleFeedToActivity(row: BottleFeed): ActivityItem {
     title: 'Biberon',
     detail: `${row.amountMl} ml · ${milkLabel[row.milkType]}${row.pumpingSessionId ? ' · stock' : ''}`,
     createdBy: row.createdBy ?? null,
+    milkType: row.milkType,
   };
 }
 

@@ -20,6 +20,7 @@ import {
   totalMinutesOnLocalDay,
   weekdayShort,
 } from '@/lib/dates';
+import { bottleTone } from '@/lib/labels';
 
 const SLOTS = 96;
 const CX = 130;
@@ -177,8 +178,18 @@ function ClockDetails({ empty, sections }: { empty?: string; sections: DetailSec
 
 function mealRows(feeds: FeedingSession[], bottles: BottleFeed[]) {
   return [
-    ...feeds.map((row) => ({ id: `f-${row.id}`, startedAt: row.startedAt, endedAt: row.endedAt })),
-    ...bottles.map((row) => ({ id: `b-${row.id}`, startedAt: row.fedAt, endedAt: row.fedAt })),
+    ...feeds.map((row) => ({
+      id: `f-${row.id}`,
+      startedAt: row.startedAt,
+      endedAt: row.endedAt,
+      tone: 'feeding' as const,
+    })),
+    ...bottles.map((row) => ({
+      id: `b-${row.id}`,
+      startedAt: row.fedAt,
+      endedAt: row.fedAt,
+      tone: bottleTone(row.milkType),
+    })),
   ];
 }
 
@@ -446,6 +457,7 @@ function DayAgenda({
   const rows = [...days].reverse();
   const height = PAD_T + rows.length * ROW_H + PAD_B;
   const meals = mealRows(feeds, bottles);
+  const mealTone = new Map(meals.map((row) => [row.id, row.tone]));
   const xAt = (min: number) => PAD_L + (Math.max(0, Math.min(DAY_MIN, min)) / DAY_MIN) * PLOT_W;
 
   return (
@@ -498,8 +510,14 @@ function DayAgenda({
                       width={w}
                       height={10}
                       rx="3"
-                      className="sleep-agenda-meal">
-                      <title>repas</title>
+                      className={`sleep-agenda-meal${mealTone.get(span.id) && mealTone.get(span.id) !== 'feeding' ? ` ${mealTone.get(span.id)}` : ''}`}>
+                      <title>
+                        {mealTone.get(span.id) === 'bottle-breast'
+                          ? 'biberon lait maternel'
+                          : mealTone.get(span.id) === 'bottle-formula'
+                            ? 'biberon lait infantile'
+                            : 'repas'}
+                      </title>
                     </rect>
                   );
                 })}
@@ -735,7 +753,9 @@ export function SleepClock({
         <>
           <DayAgenda sleeps={sleeps} feeds={feeds} bottles={bottles} days={days} now={now} />
           <div className="bar-legend">
-            <span className="leg-breast">Repas</span>
+            <span className="leg-breast">Tétées</span>
+            <span className="leg-bottle-breast">Lait maternel</span>
+            <span className="leg-bottle-formula">Lait infantile</span>
             <span className="leg-sleep">Siestes</span>
           </div>
           <ClockDetails empty={agendaEmpty} sections={agendaSections} />
