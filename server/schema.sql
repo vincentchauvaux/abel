@@ -321,3 +321,19 @@ CREATE TABLE IF NOT EXISTS exercise_sessions (
 CREATE INDEX IF NOT EXISTS exercise_sessions_baby
   ON exercise_sessions (baby_id, started_at DESC)
   WHERE deleted_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS watch_pair_codes (
+  id UUID PRIMARY KEY,
+  code_hash TEXT NOT NULL,
+  poll_token_hash TEXT NOT NULL UNIQUE,
+  started_ip TEXT NOT NULL DEFAULT '',
+  user_id TEXT,
+  status TEXT NOT NULL CHECK (status IN ('pending', 'confirmed', 'consumed', 'expired')),
+  created_at TIMESTAMPTZ NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  confirmed_at TIMESTAMPTZ
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS watch_pair_codes_pending_code
+  ON watch_pair_codes (code_hash)
+  WHERE status = 'pending';

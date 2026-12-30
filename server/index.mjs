@@ -23,6 +23,11 @@ import {
   sendJpeg,
   wipeAlbumFiles,
 } from './album.mjs';
+import {
+  handleWatchPairConfirm,
+  handleWatchPairStart,
+  handleWatchPairStatus,
+} from './watch-pair.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const envFile = join(root, '.env');
@@ -366,6 +371,7 @@ const RATE_LIMITS = {
   session: { max: 30, windowMs: 15 * 60 * 1000 },
   album: { max: 240, windowMs: 60_000 },
   album_upload: { max: 20, windowMs: 60_000 },
+  watch_pair: { max: 30, windowMs: 15 * 60 * 1000 },
 };
 
 const SESSION_TTL_MS = 90 * 24 * 60 * 60 * 1000;
@@ -1304,6 +1310,40 @@ const server = createServer(async (req, res) => {
           picture: googleUser.picture,
         },
       });
+      return;
+    }
+    if (req.method === 'POST' && pathname === '/watch/pair/start') {
+      if (overRateLimit(req, 'watch_pair')) {
+        send(res, 429, { error: 'rate_limit' });
+        return;
+      }
+      const result = await handleWatchPairStart(pool, clientIp(req));
+      send(res, result.status, result.body);
+      return;
+    }
+    if (req.method === 'POST' && pathname === '/watch/pair/confirm') {
+      if (overRateLimit(req, 'watch_pair')) {
+        send(res, 429, { error: 'rate_limit' });
+        return;
+      }
+      const user = await verifyUser(req);
+      if (!user) {
+        send(res, 401, { error: 'auth' });
+        return;
+      }
+      const body = await readBody(req);
+      const result = await handleWatchPairConfirm(pool, user, body);
+      send(res, result.status, result.body);
+      return;
+    }
+    if (req.method === 'GET' && pathname === '/watch/pair/status') {
+      if (overRateLimit(req, 'watch_pair')) {
+        send(res, 429, { error: 'rate_limit' });
+        return;
+      }
+      const pollToken = url.searchParams.get('pollToken') || '';
+      const result = await handleWatchPairStatus(pool, pollToken, createAbelSession);
+      send(res, result.status, result.body);
       return;
     }
     if (req.method === 'DELETE' && pathname === '/session') {

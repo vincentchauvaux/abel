@@ -42,6 +42,7 @@ import {
   type SharingState,
 } from '@/lib/sharing';
 import { runSync, pullFromServer, subscribeSync, type SyncState } from '@/lib/sync';
+import { confirmWatchPair, WATCH_PAIR_ERROR } from '@/lib/watch-pair';
 
 const SYNC_LABEL: Record<SyncState, string> = {
   idle: 'Pas encore synchronisé',
@@ -126,6 +127,8 @@ export function ProfilePage() {
   const [sharingError, setSharingError] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
   const [guardianEmail, setGuardianEmail] = useState('');
+  const [watchCode, setWatchCode] = useState('');
+  const [watchPairMessage, setWatchPairMessage] = useState('');
   const buttonHost = useRef<HTMLDivElement>(null);
   const babyIdRef = useRef(baby?.id);
   babyIdRef.current = baby?.id;
@@ -400,6 +403,40 @@ export function ProfilePage() {
     if (!canGrantAlbum || member.role === 'owner' || member.isYou) return false;
     if (sharing?.role === 'owner') return member.role === 'member' || member.role === 'guardian';
     return member.role === 'guardian';
+  };
+
+  const confirmWatch = async () => {
+    const code = watchCode.replace(/\s/g, '');
+    if (!/^\d{6}$/.test(code)) {
+      setWatchPairMessage('Saisis le code à 6 chiffres affiché sur la montre.');
+      return;
+    }
+    setBusy('watch');
+    setWatchPairMessage('');
+    try {
+      const result = await confirmWatchPair(code);
+      if (result === 'auth') {
+        setHasToken(false);
+        setWatchPairMessage('Session expirée. Reconnecte-toi.');
+        return;
+      }
+      if (result === 'rate_limit') {
+        setWatchPairMessage('Trop de requêtes — réessaie dans une minute.');
+        return;
+      }
+      if (result === 'error') {
+        setWatchPairMessage('Appairage impossible pour le moment.');
+        return;
+      }
+      if (typeof result === 'object' && 'error' in result) {
+        setWatchPairMessage(WATCH_PAIR_ERROR[result.error] ?? 'Appairage impossible.');
+        return;
+      }
+      setWatchCode('');
+      setWatchPairMessage('Montre appairée. Elle va récupérer la session toute seule.');
+    } finally {
+      setBusy('');
+    }
   };
 
   const toggleAlbumAccess = async (member: SharingMember) => {
@@ -823,6 +860,33 @@ export function ProfilePage() {
                 </label>
               ))}
             </div>
+          </>
+        )}
+      </AccordionSection>
+      <AccordionSection
+        id="watch"
+        title="Montre"
+        open={openSection === 'watch'}
+        onToggle={toggleSection}>
+        {!user || needsReconnect ? (
+          <p className="muted">Connecte-toi avec Google pour appairer une montre Wear OS.</p>
+        ) : (
+          <>
+            <p className="muted">
+              Sur la montre, ouvre Mimom : un code à 6 chiffres s’affiche. Saisis-le ici. La montre reçoit
+              une session Mimom, sans retaper le compte Google.
+            </p>
+            <Field
+              label="Code montre"
+              value={watchCode}
+              onChange={setWatchCode}
+              placeholder="123456"
+              inputMode="numeric"
+            />
+            <Button tone="primary" disabled={busy !== ''} onClick={() => void confirmWatch()}>
+              {busy === 'watch' ? 'Appairage…' : 'Appairer la montre'}
+            </Button>
+            {watchPairMessage ? <p className="muted">{watchPairMessage}</p> : null}
           </>
         )}
       </AccordionSection>

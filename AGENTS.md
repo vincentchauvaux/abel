@@ -19,7 +19,7 @@ Bébé | Dashboard (accueil) ↔ Outils (bouton central) | Profil (Google)
                   └── grille d’icônes → pages module
 ```
 
-Tab bar : **Bébé** (sections en accordéon : identité, **album**, objectifs, **exercices**, **info**, horoscope, alertes, journal — panneau ouvert mémorisé en local `abel.baby-section` ; **Noter une entrée** juste au-dessus du journal) | bouton central (**Dashboard** = page d’accueil `/` ; depuis le dashboard → **Outils** `/tools` ; depuis un module → retour **Dashboard**) | **Profil** (accordéon : compte Google, co-parent, **gardien**, **accès à l’album** — choix Drive ou Mimom pour les prochaines photos, puis cases d’accès co-parent / gardien —, RGPD, légal).
+Tab bar : **Bébé** (sections en accordéon : identité, **album**, objectifs, **exercices**, **info**, horoscope, alertes, journal — panneau ouvert mémorisé en local `abel.baby-section` ; **Noter une entrée** juste au-dessus du journal) | bouton central (**Dashboard** = page d’accueil `/` ; depuis le dashboard → **Outils** `/tools` ; depuis un module → retour **Dashboard**) | **Profil** (accordéon : compte Google, co-parent, **gardien**, **accès à l’album** — choix Drive ou Mimom pour les prochaines photos, puis cases d’accès co-parent / gardien —, **Montre** (code d’appairage Wear OS), RGPD, légal).
 
 Menu du bas en **position fixed**, **pleine largeur**. Les en-têtes de module (`←`) ramènent toujours au Dashboard. L’onglet Apports/Suivi sur Outils (et « Noter une entrée ») est un **curseur glissable** (doigt ou souris) **conservé** au retour depuis un module. Grille d’icônes sans fond, libellés gris comme le Dashboard.
 
@@ -123,6 +123,7 @@ API Node (`server/`) sur `127.0.0.1:3030`, Nginx `/abel/api/`, PostgreSQL local.
 - **Co-parent** : `GET /sharing`, `POST /invites` (`role: member`), `POST /invites/:id/accept|decline`, `DELETE /invites/:id` — invitation par e-mail Google, acceptation dans Profil, accès sync identique (1 propriétaire + 1 co-parent max).
 - Photo Google : `POST /profile` (nom + photo du compte connecté) pour que Co-parent et le journal voient le même avatar.
 - **Gardien** : même API avec `role: guardian` (jusqu’à 5) ; `DELETE /members/:userId` pour révoquer. Le gardien note les entrées, ne peut pas modifier identité / objectifs / liste d’exercices (`babies`, `reminderRules` ignorés au `POST /sync` ; `exerciseItems` : seulement `startedAt` ; `exerciseSessions` : saisie complète comme les autres entrées).
+- **Montre Wear OS** : app native séparée (`be.mimom.wear`). Appairage sans Google sur le petit écran : la montre `POST /watch/pair/start` (code 6 chiffres, 5 min) ; le téléphone déjà connecté confirme dans **Profil → Montre** (`POST /watch/pair/confirm`) ; la montre récupère **une session Abel dédiée** via `GET /watch/pair/status`. Jamais le jeton Google. Ensuite `GET/POST /sync` comme le web. La montre ne pousse pas `babies`.
 - Au démarrage (session Google + réseau) : pull VPS avant de créer un bébé vide local. Profil : boutons **Synchroniser maintenant** / **Récupérer depuis le VPS** seulement si la sync a échoué, est hors ligne ou limitée.
 - Un bébé par compte Google ; un profil vide local ne remplace pas les données serveur.
 - Offline-first : saisie locale immédiate, envoi dès réseau + session Google. Un **pull** VPS n’écrase pas une ligne `pending` plus récente que le serveur ; si le serveur a une version plus récente, elle remplace la copie locale. Un sommeil encore ouvert depuis plus de 24 h et absent du serveur est retiré (chrono oublié), sans inventer une heure de réveil.
@@ -166,7 +167,8 @@ Bandeau de consentement à la première visite (stockage local). Connexion Googl
 - API en écoute `127.0.0.1` uniquement, derrière Nginx HTTPS.
 - CORS restreint aux origines Abel.
 - Auth Google obligatoire pour `/session` (création), `/sync`, `/sharing`, `/profile`, `/invites`, `/members`, `/album` et `DELETE /account`. `DELETE /session` révoque le jeton présenté.
-- Rate limiting API (`/horoscope`, `/sync`, `/sharing`, `/invites`, `/account`, `/session`) + Nginx `limit_req`.
+- Appairage montre : `POST /watch/pair/start` et `GET /watch/pair/status` sans session (code + jeton d’attente) ; `POST /watch/pair/confirm` exige une session Abel. Table `watch_pair_codes`.
+- Rate limiting API (`/horoscope`, `/sync`, `/sharing`, `/invites`, `/account`, `/session`, `/watch/pair`) + Nginx `limit_req`.
 - En-têtes : `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `HSTS` (nginx).
 - `VITE_GOOGLE_CLIENT_ID` via secrets — pas de Client ID en dur dans le code.
 - Album : proposition `drive.file` (photos sur le Google Drive de la personne, Mimom ne les garde pas) ou, si refus, fichiers hors webroot chiffrés AES-256-GCM. Lecture VPS uniquement avec session Abel, accès co-parent/gardien par grant explicite. Seul l’auteur peut supprimer une photo. Les photos déjà sur le VPS ne sont pas déplacées.
