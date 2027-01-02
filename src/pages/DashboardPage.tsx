@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 
 import { ActiveNowPanel } from '@/components/ActiveNowPanel';
 import { ActivityEditor } from '@/components/ActivityEditor';
+import { DayRecap } from '@/components/DayRecap';
 import { DashSection } from '@/components/DashSection';
 import { GrowthChart } from '@/components/GrowthChart';
 import { LeapWeekBadge } from '@/components/LeapCalendar';
@@ -1089,6 +1090,14 @@ export function DashboardPage() {
       </div>
       <ActiveNowPanel />
       <PeriodSelector value={period} onChange={setPeriod} />
+      <DayRecap
+        name={baby?.name ?? 'bébé'}
+        sessions={sessions}
+        bottles={bottles}
+        sleeps={sleeps}
+        mealIntervalMinutes={delay}
+        now={now}
+      />
 
       {layout.order.map((id) => (
         <DashSection

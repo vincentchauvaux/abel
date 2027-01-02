@@ -79,7 +79,7 @@ Règle après le dernier repas (tétée terminée ou biberon) : aucun / 1 h / 2 
 
 ## Dashboard
 
-Périodes : Aujourd’hui | 7 jours | 30 jours | Tout (curseur glissable, **collé en haut** au défilement, même contrôle qu’Apports/Suivi). Au défilement, la zone au-dessus du sélecteur (barre d’état) est **masquée** pour que le contenu ne passe pas dessous.
+Périodes : Aujourd’hui | 7 jours | 30 jours | Tout (curseur glissable, **collé en haut** au défilement, même contrôle qu’Apports/Suivi). Au défilement, la zone au-dessus du sélecteur (barre d’état) est **masquée** pour que le contenu ne passe pas dessous. Juste sous le sélecteur, un **récap** de l’état actuel (indépendant de la période) : phrase **Manger** (dernier biberon ou tétée, temps écoulé, **faim estimée** en % d’après l’intervalle habituel de ce bébé sur 14 jours) et phrase **Sommeil** (sieste dans X min, sieste déjà due, ou pas encore dormi / d’habitude déjà au lit). Deux jauges **Faim** et **Fatigue** se remplissent selon ces estimations. Ce n’est pas un avis médical ; s’il manque d’historique, le récap le dit.
 
 À côté du titre **Où en est {prénom} ?**, le **pictogramme de la semaine** du calendrier Info (nuage / soleil, sans fond ni bordure), si date de naissance ; tap → Bébé **Info** collé en haut d’écran.
 
